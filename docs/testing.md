@@ -5,6 +5,11 @@ synthetic credentials under ignored `runtime/`, use the Compose project
 `grid-backend-test`, and expose test services only on loopback ports 55910/55911.
 Requirements: Docker Compose 2.24.4+, Python 3, OpenSSL, Node 24+, and npm.
 
+CI runs the same suite on Synapse 1.165.0 and 1.167.0. To select a base locally,
+set `SYNAPSE_BASE_IMAGE=ghcr.io/element-hq/synapse:v1.165.0` in the environment
+before building. Use separate disposable databases for each version; do not
+downgrade an existing test or production database to switch the test target.
+
 ```sh
 python3 scripts/configure.py --server-name grid.test --public-host localhost --agents on
 python3 tests/prepare_stack.py
@@ -34,6 +39,9 @@ NODE_EXTRA_CA_CERTS="$PWD/runtime/test-tls/cert.pem" \
 The disposable test configuration enables public registration to verify that
 ordinary accounts work and reserved agent usernames are rejected. The normal
 installer keeps public registration off.
+
+The fixture also checks ordinary Grid group creation with explicit creator power
+levels and the server's default room version, guarding against a room-v12 regression.
 
 The live test uses real Synapse and PostgreSQL and the actual Matrix Rust crypto
 receiver. It verifies encrypted delivery, rejection of legacy unmarked sends,

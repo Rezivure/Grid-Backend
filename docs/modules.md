@@ -23,10 +23,12 @@ The agent module currently uses Synapse's experimental `check_event_allowed`
 callback because it receives the room state used to enforce immutable room
 metadata. Upstream recommends the spam checker interface for general rejection;
 moving there requires verifying equivalent state/creation/membership guarantees.
-Do not replace the hook without those tests. This release targets Synapse 1.167.0.
+Do not replace the hook without those tests. CI covers Synapse 1.165.0 and 1.167.0.
 
 Agent clients create room version 11 explicitly for their owner power levels.
-Other rooms keep Synapse's normal default room version.
+The starter also defaults ordinary rooms to version 11: existing Grid clients
+set creator power levels explicitly, which version 12 rejects. Existing rooms
+retain their version. Change this default only after validating all clients.
 
 The policy reserves `grid_agent_` usernames from normal client registration.
 Administrators must not manually create accounts in that namespace. Accounts

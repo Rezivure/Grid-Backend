@@ -18,6 +18,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.synapse
+      args:
+        SYNAPSE_IMAGE: ${SYNAPSE_BASE_IMAGE:-ghcr.io/element-hq/synapse:v1.167.0}
     entrypoint: [python, -c]
     command:
       - "import shutil,os; [shutil.copyfile('/config/'+n,'/data/'+n) for n in ['homeserver.yaml','log.config']]; [os.chown('/data/'+n,991,991) for n in ['homeserver.yaml','log.config']]; os.chown('/data',991,991)"
@@ -30,6 +32,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.synapse
+      args:
+        SYNAPSE_IMAGE: ${SYNAPSE_BASE_IMAGE:-ghcr.io/element-hq/synapse:v1.167.0}
     restart: unless-stopped
     depends_on:
       postgres: {condition: service_healthy}
