@@ -24,16 +24,18 @@ docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml run --
   -v "$PWD:/work:ro" -e PYTHONPATH=/work:/opt/grid --entrypoint python synapse \
   /work/tests/test_agent_policy.py
 
-docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml exec -T grid-api \
-  python /work/tests/create_fixture.py
-docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml cp \
-  grid-api:/tmp/grid-live.json runtime/live.json
-npm --prefix integrations/openclaw ci
-npm --prefix integrations/openclaw test
-NODE_EXTRA_CA_CERTS="$PWD/runtime/test-tls/cert.pem" \
-  GRID_AGENT_TEST_FIXTURE="$PWD/runtime/live.json" \
-  GRID_AGENT_TEST_CONFIG="$PWD/runtime/api.json" GRID_AGENT_TEST_PROJECT=grid-backend-test \
-  node integrations/openclaw/test/live-matrix.js
+npm --prefix integrations/agent ci
+npm --prefix integrations/agent test
+for connector in openclaw mcp; do
+  docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml exec -T grid-api \
+    python /work/tests/create_fixture.py
+  docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml cp \
+    grid-api:/tmp/grid-live.json runtime/live.json
+  NODE_EXTRA_CA_CERTS="$PWD/runtime/test-tls/cert.pem" \
+    GRID_AGENT_TEST_FIXTURE="$PWD/runtime/live.json" \
+    GRID_AGENT_TEST_CONFIG="$PWD/runtime/api.json" GRID_AGENT_TEST_PROJECT=grid-backend-test \
+    GRID_AGENT_TEST_CONNECTOR="$connector" node integrations/agent/test/live-matrix.js
+done
 ```
 
 The disposable test configuration enables public registration to verify that
@@ -43,8 +45,9 @@ installer keeps public registration off.
 The fixture also checks ordinary Grid group creation with explicit creator power
 levels and the server's default room version, guarding against a room-v12 regression.
 
-The live test uses real Synapse and PostgreSQL and the actual Matrix Rust crypto
-receiver. It verifies encrypted delivery, rejection of legacy unmarked sends,
+The live test uses real Synapse and PostgreSQL and the shared Matrix Rust crypto
+receiver. It runs through both the OpenClaw pairing entry point and the MCP CLI /
+stdio tool, verifying encrypted delivery, rejection of legacy unmarked sends,
 pause, crypto restart, and invalidation of revoked bot tokens. API tests exercise
 ownership, expiry, concurrency, permission denial, cleanup, and secret handling.
 The Synapse policy tests intentionally skip in the API-only environment and must
@@ -55,6 +58,12 @@ restart the API. New pairing and Matrix sends must fail; the plugin must return
 no coordinates; owner removal must still work. Turn it on and verify only links
 with their own permission enabled resume. Check that public `/internal/*` and
 `/_synapse/admin/*` paths return 404.
+
+MCP unit tests also exercise legacy and modern protocol negotiation, strict tool
+arguments, corrupted private state, and closing stdin before initialization.
+Manually verify tool discovery and invocation in target agent applications before
+claiming client-specific certification; documented setup examples alone do not
+establish that a desktop application was tested.
 
 Clean up only the disposable project and its test volumes:
 

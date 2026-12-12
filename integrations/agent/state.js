@@ -82,7 +82,7 @@ export function locationFromEvent(session, roomId, event, previous, now = Date.n
 
 export async function getLocation(directory, call = request, now = Date.now()) {
   const session = await readState(directory, 'session.json');
-  if (!session) return { status: 'not_linked', message: 'Run openclaw grid connect and approve in Grid.' };
+  if (!session) return { status: 'not_linked', message: 'Run the Grid connector pairing command and approve in Grid.' };
   let status;
   try { status = await call(session.auth_url, `/agents/${session.id}/status`, { secret: session.secret }); }
   catch { return { status: 'unavailable', message: 'Could not verify Grid sharing permission.' }; }

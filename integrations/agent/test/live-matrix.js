@@ -1,7 +1,7 @@
 // Opt-in real Synapse + Grid API interop check. Fixtures contain synthetic users.
 // Run in its own process because the native SDK owns long-lived crypto handles.
 import assert from 'node:assert/strict';
-import { fork, execFileSync } from 'node:child_process';
+import { fork, spawn, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -10,7 +10,9 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { MatrixClient, SimpleFsStorageProvider, RustSdkCryptoStorageProvider, LogService } from '@vector-im/matrix-bot-sdk';
-import { connect } from '../index.js';
+import { connect } from '../connection.js';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { getLocation, readState } from '../state.js';
 
 LogService.setLogger({ trace() {}, debug() {}, info() {}, warn() {}, error() {} });
@@ -20,7 +22,9 @@ const phone = new MatrixClient(fixture.homeserver, fixture.owner.access_token,
   new SimpleFsStorageProvider(join(directory, 'phone-sync.json')),
   new RustSdkCryptoStorageProvider(join(directory, 'phone-crypto'), 0));
 const botDir = join(directory, 'bot');
-let worker, stage = 'start', originalConfig;
+const useMcp = process.env.GRID_AGENT_TEST_CONNECTOR === 'mcp';
+const cli = fileURLToPath(new URL('../cli.js', import.meta.url));
+let worker, mcp, pairingProcess, stage = 'start', originalConfig;
 const configPath = process.env.GRID_AGENT_TEST_CONFIG;
 const project = process.env.GRID_AGENT_TEST_PROJECT;
 async function toggleAgents(enabled) {
@@ -55,11 +59,20 @@ async function until(check, label) {
   throw new Error(`Timed out: ${label}`);
 }
 
-function startWorker() {
+async function startWorker() {
+  if (useMcp) {
+    mcp = new Client({ name: 'grid-live-test', version: '1.0.0' });
+    await mcp.connect(new StdioClientTransport({ command: process.execPath,
+      args: [cli, 'serve', '--state-dir', botDir],
+      env: { NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS }, stderr: 'ignore' }));
+    return;
+  }
   worker = fork(fileURLToPath(new URL('../worker.js', import.meta.url)), [botDir], { stdio: 'ignore' });
 }
 
 async function stopWorker() {
+  await mcp?.close();
+  mcp = undefined;
   if (worker?.exitCode === null && worker.signalCode === null) {
     const done = once(worker, 'exit');
     worker.kill();
@@ -67,12 +80,28 @@ async function stopWorker() {
   }
 }
 
+async function readLocation() {
+  if (!useMcp) return getLocation(botDir);
+  const result = await mcp.callTool({ name: 'grid_get_location', arguments: {} });
+  assert.ok(!result.isError);
+  assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+  return result.structuredContent;
+}
+
 try {
   await phone.start();
   let id;
-  const connecting = connect(botDir, fixture.auth_url, 'Integration test agent', (text) => {
-    id ??= /grid-agent:\/\/pair\/([a-f0-9]{32})/.exec(text)?.[1];
-  });
+  const observe = (text) => { id ??= /grid-agent:\/\/pair\/([a-f0-9]{32})/.exec(text)?.[1]; };
+  let connecting;
+  if (useMcp) {
+    pairingProcess = spawn(process.execPath, [cli, 'connect', '--homeserver', fixture.homeserver,
+      '--name', 'MCP integration test', '--state-dir', botDir], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let output = '';
+    pairingProcess.stdout.on('data', chunk => { output += chunk; observe(output); });
+    connecting = once(pairingProcess, 'exit').then(([code]) => assert.equal(code, 0, 'pairing CLI failed'));
+  } else {
+    connecting = connect(botDir, fixture.auth_url, 'OpenClaw integration test', observe);
+  }
   // Attach a handler immediately so a fixture failure cannot mask the real error.
   connecting.catch(() => {});
   await until(() => id, 'pairing code');
@@ -98,7 +127,7 @@ try {
   const session = await readState(botDir, 'session.json');
   assert.equal(session.user_id, agent.agent_user_id);
   assert.notEqual(session.access_token, fixture.owner.access_token);
-  startWorker();
+  await startWorker();
   await until(async () => (await phone.getJoinedRoomMembers(roomId)).length === 2, 'bot membership');
   await phone.crypto.onRoomJoin(roomId);
   stage = 'encrypted location';
@@ -120,7 +149,7 @@ try {
   assert.equal(raw.type, 'm.room.encrypted');
   assert.equal(raw.content.geo_uri, undefined);
   let location = await until(async () => {
-    const value = await getLocation(botDir);
+    const value = await readLocation();
     return value.status === 'last_known' && value;
   }, 'decrypted location');
   assert.equal(location.latitude, 40.123);
@@ -128,24 +157,24 @@ try {
   assert.equal(location.captured_at, captured);
   stage = 'pause and crypto restart';
   await api('PATCH', `/agents/${id}`, { sharing_enabled: false });
-  assert.equal((await getLocation(botDir)).status, 'paused');
+  assert.equal((await readLocation()).status, 'paused');
   await assert.rejects(send(content), error => error.statusCode === 403);
   await stopWorker();
   await api('PATCH', `/agents/${id}`, { sharing_enabled: true });
-  startWorker();
+  await startWorker();
   await delay(2000);
   const nextCapture = new Date().toISOString();
   await send({ msgtype: 'm.location', body: 'Location',
     geo_uri: 'geo:40.124,-73.457', accuracy: 9, captured_at: nextCapture, timestamp: nextCapture, gridv: 2 });
   location = await until(async () => {
-    const value = await getLocation(botDir);
+    const value = await readLocation();
     return value.latitude === 40.124 && value;
   }, 'decryption after restart');
   assert.equal(location.captured_at, nextCapture);
   if (configPath && project) {
     stage = 'operator toggle';
     await toggleAgents(false);
-    assert.equal((await getLocation(botDir)).status, 'paused');
+    assert.equal((await readLocation()).status, 'paused');
     await assert.rejects(send(content), error => error.statusCode === 403);
     const blocked = await fetch(fixture.auth_url + '/agent-pairings', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Disabled' }),
@@ -153,25 +182,30 @@ try {
     assert.equal(blocked.status, 503);
     await api('PATCH', `/agents/${id}`, { sharing_enabled: false });
     await toggleAgents(true);
-    assert.equal((await getLocation(botDir)).status, 'paused', 'operator toggle must preserve individual pause');
+    assert.equal((await readLocation()).status, 'paused', 'operator toggle must preserve individual pause');
     await api('PATCH', `/agents/${id}`, { sharing_enabled: true });
-    assert.equal((await getLocation(botDir)).status, 'last_known');
+    assert.equal((await readLocation()).status, 'last_known');
     await toggleAgents(false); // Owners must still be able to remove links while disabled.
   }
   stage = 'revocation';
   await api('DELETE', `/agents/${id}`);
-  assert.equal((await getLocation(botDir)).status, 'revoked');
+  assert.equal((await readLocation()).status, 'revoked');
   const rejected = await fetch(session.homeserver + '/_matrix/client/v3/account/whoami', {
     headers: { Authorization: `Bearer ${session.access_token}` } });
   assert.equal(rejected.status, 401, 'revoked Matrix token must fail');
   if (configPath && project) console.log('PASS: operator toggle denies sends/new pairing, preserves individual pause, and permits removal');
-  console.log('PASS: QR pairing → approval → legacy sender blocked → encrypted update → server-enforced pause → crypto restart → revoke → old token rejected');
+  console.log(`PASS (${useMcp ? 'MCP' : 'OpenClaw'}): QR pairing → approval → legacy sender blocked → encrypted update → server-enforced pause → crypto restart → revoke → old token rejected`);
 } catch (error) {
   console.error(`FAIL during ${stage}: ${error.message}`);
   process.exitCode = 1;
 } finally {
   if (originalConfig) await toggleAgents(originalConfig.agents_enabled);
   await stopWorker();
+  if (pairingProcess?.exitCode === null && pairingProcess.signalCode === null) {
+    const ended = once(pairingProcess, 'exit');
+    pairingProcess.kill();
+    await ended;
+  }
   phone.stop();
   await rm(directory, { recursive: true, force: true });
   process.exit(process.exitCode ?? 0);

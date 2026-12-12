@@ -1,7 +1,7 @@
 {
-  "name": "@mygrid/openclaw-grid",
-  "version": "0.1.0",
-  "description": "Connect your Grid location to your personal OpenClaw agent",
+  "name": "@mygrid/agent",
+  "version": "0.2.0",
+  "description": "Encrypted Grid location sharing for MCP agents and OpenClaw",
   "type": "module",
   "license": "AGPL-3.0-only",
   "engines": {
@@ -10,7 +10,8 @@
   "files": [
     "*.js",
     "openclaw.plugin.json",
-    "README.md"
+    "README.md",
+    "MCP.md"
   ],
   "scripts": {
     "test": "node --test test/*.test.js"
@@ -18,11 +19,19 @@
   "dependencies": {
     "@vector-im/matrix-bot-sdk": "0.12.0",
     "proper-lockfile": "4.1.2",
-    "qrcode": "1.5.4"
+    "qrcode": "1.5.4",
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "4.6.7"
   },
   "openclaw": {
     "extensions": [
       "./index.js"
     ]
+  },
+  "bin": {
+    "grid-agent": "cli.js"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0"
   }
 }

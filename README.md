@@ -10,8 +10,8 @@ room. Pause or revoke access from the app. Ordinary Matrix accounts and rooms
 continue to work when agents are disabled.
 
 This is an initial release. Agent linking requires a compatible Grid app build
-and the included OpenClaw plugin; an older app will not gain the feature just by
-installing this server. See [compatibility and upgrades](docs/operations.md).
+and a compatible agent connector (MCP or OpenClaw). An older app will not gain the
+feature just by installing this server. See [compatibility and upgrades](docs/operations.md).
 
 ## Create a server
 
@@ -74,8 +74,19 @@ python3 scripts/configure.py --agents on
 docker compose restart grid-api
 ```
 
-Install the [OpenClaw plugin](integrations/openclaw/README.md) on the computer
-running your agent, then run:
+Install the [Grid agent connector](integrations/agent/README.md) on the computer
+or server running your agent. For a local MCP client, follow the
+[MCP setup guide](integrations/agent/MCP.md) and pair in your terminal:
+
+```sh
+cd integrations/agent
+npm ci
+node cli.js connect --homeserver https://matrix.example.org --name "My assistant"
+```
+
+Configure your MCP client to launch `node /absolute/path/to/cli.js serve` with
+the same private state directory. Keep that process running to receive updates.
+For OpenClaw, install its plugin and use:
 
 ```sh
 openclaw grid connect --homeserver https://matrix.example.org --name "My assistant"
@@ -93,7 +104,7 @@ python3 scripts/configure.py --agents off
 docker compose restart grid-api
 ```
 
-This blocks new pairings and location sends and makes the plugin withhold cached
+This blocks new pairings and location sends and makes the connectors withhold cached
 coordinates. Owners can still list, pause, and remove existing links. Re-enabling
 restores links that were individually enabled. The Synapse guard stays loaded so
 existing agent rooms cannot bypass the disabled feature. Do not remove the guard
@@ -108,11 +119,11 @@ agent already received.
 | `grid_api` | Pairing, owner verification, permissions, agent account/device lifecycle |
 | PostgreSQL | Separate databases/roles for Synapse and Grid metadata |
 | Caddy | HTTPS and public routing on one hostname |
-| OpenClaw plugin | Receives encrypted locations and exposes `grid_get_location` |
+| MCP connector and OpenClaw plugin | Receive encrypted locations and expose `grid_get_location` |
 
 The API stores pairing and permission metadata, not location coordinates.
-Locations travel encrypted through Matrix. The plugin returns the last shared
-location with its age; it cannot guarantee live GPS or wake the phone.
+Locations travel encrypted through Matrix. The connectors return the last shared
+location with its age; they cannot guarantee live GPS or wake the phone.
 
 The starter enables normal Matrix federation; **agent rooms themselves never
 federate** and have only one owner and one agent. Standard Synapse password login

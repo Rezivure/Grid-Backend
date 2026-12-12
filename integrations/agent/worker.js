@@ -33,10 +33,16 @@ export async function runWorker(directory) {
   let release;
   try { release = await lockfile.lock(directory, { stale: 15000, retries: 0 }); }
   catch (error) { if (error.code === 'ELOCKED') return; throw error; }
-  let client, session;
-  const stop = async () => { client?.stop(); await release(); process.exit(0); };
+  let client, session, stopping = false;
+  const stop = async () => {
+    if (stopping) return;
+    stopping = true;
+    client?.stop();
+    try { await release(); } finally { process.exit(0); }
+  };
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);
+  process.once('disconnect', stop);
   try {
   while (!session) {
     session = await readState(directory, 'session.json');
