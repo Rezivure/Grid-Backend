@@ -54,6 +54,8 @@ def configure(server_name, public_host, agents, root=ROOT):
     (runtime / 'init.sql').chmod(0o644)
     homeserver = {
         'server_name': server_name, 'public_baseurl': f'https://{public_host}/',
+        # Existing Grid clients set creator power levels explicitly.
+        'default_room_version': '11',
         'report_stats': False, 'enable_registration': False,
         'registration_shared_secret': registration,
         'macaroon_secret_key': secrets.token_hex(32), 'form_secret': secrets.token_hex(32),

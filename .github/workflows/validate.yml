@@ -9,6 +9,12 @@ jobs:
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        synapse: ['1.165.0', '1.167.0']
+    env:
+      SYNAPSE_BASE_IMAGE: ghcr.io/element-hq/synapse:v${{ matrix.synapse }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,6 +30,7 @@ jobs:
           docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml up -d postgres synapse
           docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml run --rm bootstrap
           docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml up -d --wait grid-api proxy
+          docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml exec -T synapse python -c "import importlib.metadata; assert importlib.metadata.version('matrix-synapse') == '${{ matrix.synapse }}'"
       - name: API and module tests
         run: |
           docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml run --rm --no-deps grid-api sh -c 'pip install -q pytest && python /work/tests/run_api_tests.py'

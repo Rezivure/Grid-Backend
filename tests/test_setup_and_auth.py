@@ -20,6 +20,7 @@ def test_setup_generates_separate_private_secrets_and_preserves_existing_install
         assert validate_config(config)['agents_enabled'] is False
         synapse = json.loads((root / 'runtime/homeserver.yaml').read_text())
         assert synapse['report_stats'] is False
+        assert synapse['default_room_version'] == '11'
         assert synapse['modules'][0]['config']['shared_secret'] == config['policy_secret']
         assert config['policy_secret'] != config['session_secret']
         assert config['server_name'] == 'example.test'

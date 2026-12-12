@@ -91,6 +91,18 @@ on an isolated host before relying on a backup procedure in production.
 
 ## Updates and rollback
 
+Adding the Grid module does not require jumping to the newest Synapse release.
+Choose a tested base and pin the same image on the main process, init containers,
+and all workers. `latest` can leave processes on different releases after restarts.
+Build with `SYNAPSE_BASE_IMAGE` to select the base in Compose. The release workflow
+also publishes a `-synapse1.165.0` image-tag variant alongside the default 1.167.0
+image; the standalone API uses the normal release tag. Verify the variant exists
+for your chosen Grid release before deployment; v0.1.0 predates these variants.
+
+Keep `default_room_version: "11"` for existing Grid clients. Version 12 changes
+creator power-level rules and can break their normal group creation. This setting
+does not rewrite existing rooms or pin the Synapse software version.
+
 Pin a released source tag and compatible image pair. Back up first, review
 database migrations, then build/pull the release. Keep new enrollment disabled
 until the API and all Synapse workers are upgraded and verified. Synapse schema
