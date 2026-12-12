@@ -8,6 +8,11 @@ It contains `server_name`, HTTPS `public_url`, trusted internal `synapse_url`,
 `agents_enabled`. Use independent random values of at least 32 characters for the
 two secrets. The policy secret must match Synapse's module `shared_secret`.
 
+Each Grid API process starts with one PostgreSQL connection and uses at most
+five. Include every API replica, Synapse process, and other service when budgeting
+the database's available connections; reserved administrative slots do not count
+as application capacity.
+
 The API verifies owner access tokens only against its configured Synapse. It
 rejects guests, agent identities, and users from a different server-name domain.
 It never discovers an authentication destination from a QR code. The privileged
