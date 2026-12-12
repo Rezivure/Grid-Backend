@@ -52,7 +52,7 @@ For a different deployment, configure `plugins.entries.grid.config`:
 }
 ```
 
-Both server URLs must use HTTPS. `stateDir` is optional; its parent directories
+The homeserver URL must use HTTPS. `stateDir` is optional; its parent directories
 must also be private. All agents allowed to use this plugin in the installation
 can access the connected owner's location.
 

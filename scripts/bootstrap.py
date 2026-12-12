@@ -37,6 +37,9 @@ def main():
     with output.open('x') as handle:
         os.chmod(output, 0o600)
         handle.write(session['access_token'])
+    # Keep the host operator able to back up a token written by container root.
+    owner = (root / 'api.json').stat()
+    os.chown(output, owner.st_uid, owner.st_gid)
     print('Service account created; token saved privately. Start grid-api and the proxy next.')
 
 
