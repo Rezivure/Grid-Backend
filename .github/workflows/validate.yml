@@ -37,11 +37,13 @@ jobs:
           docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml run --rm --no-deps -v "$PWD:/work:ro" -e PYTHONPATH=/work:/opt/grid --entrypoint python synapse /work/tests/test_agent_policy.py
       - name: Real encrypted agent flow
         run: |
-          docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml exec -T grid-api python /work/tests/create_fixture.py
-          docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml cp grid-api:/tmp/grid-live.json runtime/live.json
-          npm --prefix integrations/openclaw ci
-          npm --prefix integrations/openclaw test
-          NODE_EXTRA_CA_CERTS="$PWD/runtime/test-tls/cert.pem" GRID_AGENT_TEST_FIXTURE="$PWD/runtime/live.json" GRID_AGENT_TEST_CONFIG="$PWD/runtime/api.json" GRID_AGENT_TEST_PROJECT=grid-backend-test node integrations/openclaw/test/live-matrix.js
+          npm --prefix integrations/agent ci
+          npm --prefix integrations/agent test
+          for connector in openclaw mcp; do
+            docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml exec -T grid-api python /work/tests/create_fixture.py
+            docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml cp grid-api:/tmp/grid-live.json runtime/live.json
+            NODE_EXTRA_CA_CERTS="$PWD/runtime/test-tls/cert.pem" GRID_AGENT_TEST_FIXTURE="$PWD/runtime/live.json" GRID_AGENT_TEST_CONFIG="$PWD/runtime/api.json" GRID_AGENT_TEST_PROJECT=grid-backend-test GRID_AGENT_TEST_CONNECTOR="$connector" node integrations/agent/test/live-matrix.js
+          done
       - name: Test proxy boundaries
         run: |
           test "$(curl --cacert runtime/test-tls/cert.pem -s -o /dev/null -w '%{http_code}' https://localhost:55910/internal/agent-send-policy)" = 404
