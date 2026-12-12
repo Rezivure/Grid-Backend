@@ -1,0 +1,12 @@
+# Only for a disposable installation whose server_name ends in .test.
+services:
+  proxy:
+    ports: !override ['127.0.0.1:55910:443']
+    volumes:
+      - ./runtime/TestCaddyfile:/etc/caddy/Caddyfile:ro
+      - ./runtime/test-tls:/tls:ro
+  postgres:
+    ports: ['127.0.0.1:55911:5432']
+  grid-api:
+    volumes:
+      - ./:/work:ro

@@ -1,0 +1,6 @@
+**
+!requirements.txt
+!grid_api/**
+!grid_synapse/**
+!scripts/bootstrap.py
+!LICENSE

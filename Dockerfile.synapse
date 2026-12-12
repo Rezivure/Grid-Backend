@@ -1,0 +1,7 @@
+ARG SYNAPSE_IMAGE=ghcr.io/element-hq/synapse:v1.167.0
+FROM ${SYNAPSE_IMAGE}
+COPY grid_synapse /opt/grid/grid_synapse
+COPY LICENSE /opt/grid/LICENSE
+ENV PYTHONPATH=/opt/grid
+LABEL org.opencontainers.image.source="https://github.com/Rezivure/Grid-Backend"
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only"

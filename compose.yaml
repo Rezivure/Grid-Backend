@@ -1,0 +1,95 @@
+name: grid-backend
+services:
+  postgres:
+    image: postgres:16.16
+    restart: unless-stopped
+    env_file: runtime/postgres.env
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./runtime/init.sql:/docker-entrypoint-initdb.d/01-grid.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  synapse-config:
+    image: ${GRID_SYNAPSE_IMAGE:-grid-synapse:local}
+    build:
+      context: .
+      dockerfile: Dockerfile.synapse
+    entrypoint: [python, -c]
+    command:
+      - "import shutil,os; [shutil.copyfile('/config/'+n,'/data/'+n) for n in ['homeserver.yaml','log.config']]; [os.chown('/data/'+n,991,991) for n in ['homeserver.yaml','log.config']]; os.chown('/data',991,991)"
+    volumes:
+      - ./runtime:/config:ro
+      - synapse:/data
+
+  synapse:
+    image: ${GRID_SYNAPSE_IMAGE:-grid-synapse:local}
+    build:
+      context: .
+      dockerfile: Dockerfile.synapse
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+      synapse-config: {condition: service_completed_successfully}
+    volumes:
+      - synapse:/data
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8008/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  grid-api:
+    image: ${GRID_API_IMAGE:-grid-api:local}
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+      synapse: {condition: service_healthy}
+    environment:
+      # Only the proxy is public; it overwrites forwarding headers.
+      FORWARDED_ALLOW_IPS: '*'
+    volumes:
+      - ./runtime:/config:ro
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  bootstrap:
+    profiles: [setup]
+    image: ${GRID_API_IMAGE:-grid-api:local}
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    command: [python, scripts/bootstrap.py]
+    depends_on:
+      synapse: {condition: service_healthy}
+    volumes:
+      - ./runtime:/config
+
+  proxy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    depends_on:
+      synapse: {condition: service_healthy}
+      grid-api: {condition: service_healthy}
+    environment:
+      GRID_PUBLIC_HOST: ${GRID_PUBLIC_HOST:?Run scripts/configure.py first}
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  postgres:
+  synapse:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,44 @@
+name: Validate backend
+on:
+  push:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare disposable configuration
+        run: |
+          python3 scripts/configure.py --server-name grid.test --public-host localhost --agents on
+          python3 tests/prepare_stack.py
+      - name: Build and bootstrap
+        run: |
+          docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml build
+          docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml up -d postgres synapse
+          docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml run --rm bootstrap
+          docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml up -d --wait grid-api proxy
+      - name: API and module tests
+        run: |
+          docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml run --rm --no-deps grid-api sh -c 'pip install -q pytest && python /work/tests/run_api_tests.py'
+          docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml run --rm --no-deps -v "$PWD:/work:ro" -e PYTHONPATH=/work:/opt/grid --entrypoint python synapse /work/tests/test_agent_policy.py
+      - name: Real encrypted agent flow
+        run: |
+          docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml exec -T grid-api python /work/tests/create_fixture.py
+          docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml cp grid-api:/tmp/grid-live.json runtime/live.json
+          npm --prefix integrations/openclaw ci
+          npm --prefix integrations/openclaw test
+          NODE_EXTRA_CA_CERTS="$PWD/runtime/test-tls/cert.pem" GRID_AGENT_TEST_FIXTURE="$PWD/runtime/live.json" GRID_AGENT_TEST_CONFIG="$PWD/runtime/api.json" GRID_AGENT_TEST_PROJECT=grid-backend-test node integrations/openclaw/test/live-matrix.js
+      - name: Test proxy boundaries
+        run: |
+          test "$(curl --cacert runtime/test-tls/cert.pem -s -o /dev/null -w '%{http_code}' https://localhost:55910/internal/agent-send-policy)" = 404
+          test "$(curl --cacert runtime/test-tls/cert.pem -s -o /dev/null -w '%{http_code}' https://localhost:55910/_synapse/admin/v1/server_version)" = 404
+      - name: Clean up disposable services
+        if: always()
+        run: docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml down -v

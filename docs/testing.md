@@ -1,0 +1,67 @@
+# Validation
+
+Run these commands only in a separate disposable checkout. They generate private
+synthetic credentials under ignored `runtime/`, use the Compose project
+`grid-backend-test`, and expose test services only on loopback ports 55910/55911.
+Requirements: Docker Compose 2.24.4+, Python 3, OpenSSL, Node 24+, and npm.
+
+```sh
+python3 scripts/configure.py --server-name grid.test --public-host localhost --agents on
+python3 tests/prepare_stack.py
+docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml build
+docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml up -d postgres synapse
+docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml run --rm bootstrap
+docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml up -d --wait grid-api proxy
+
+docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml run --rm --no-deps grid-api \
+  sh -c 'pip install -q pytest && python /work/tests/run_api_tests.py'
+docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml run --rm --no-deps \
+  -v "$PWD:/work:ro" -e PYTHONPATH=/work:/opt/grid --entrypoint python synapse \
+  /work/tests/test_agent_policy.py
+
+docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml exec -T grid-api \
+  python /work/tests/create_fixture.py
+docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml cp \
+  grid-api:/tmp/grid-live.json runtime/live.json
+npm --prefix integrations/openclaw ci
+npm --prefix integrations/openclaw test
+NODE_EXTRA_CA_CERTS="$PWD/runtime/test-tls/cert.pem" \
+  GRID_AGENT_TEST_FIXTURE="$PWD/runtime/live.json" \
+  GRID_AGENT_TEST_CONFIG="$PWD/runtime/api.json" GRID_AGENT_TEST_PROJECT=grid-backend-test \
+  node integrations/openclaw/test/live-matrix.js
+```
+
+The disposable test configuration enables public registration to verify that
+ordinary accounts work and reserved agent usernames are rejected. The normal
+installer keeps public registration off.
+
+The live test uses real Synapse and PostgreSQL and the actual Matrix Rust crypto
+receiver. It verifies encrypted delivery, rejection of legacy unmarked sends,
+pause, crypto restart, and invalidation of revoked bot tokens. API tests exercise
+ownership, expiry, concurrency, permission denial, cleanup, and secret handling.
+The Synapse policy tests intentionally skip in the API-only environment and must
+also run inside the Synapse image, as shown above.
+
+Also verify the operator toggle: with an active connection, turn agents off and
+restart the API. New pairing and Matrix sends must fail; the plugin must return
+no coordinates; owner removal must still work. Turn it on and verify only links
+with their own permission enabled resume. Check that public `/internal/*` and
+`/_synapse/admin/*` paths return 404.
+
+Clean up only the disposable project and its test volumes:
+
+```sh
+docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml down -v
+```
+
+On an older ARM Docker VM, the upstream image's OpenSSL CPU detection may exit
+with `Illegal instruction` during startup. Updating Docker/the VM is the first
+step. Local ARM validation also used `OPENSSL_armcap=0` on the Synapse service
+to work around that VM issue; it is not a default deployment setting. Linux CI
+validates the normal image without this override.
+
+Before an app release, test physical iOS and Android camera approval/cancel,
+locked-phone updates, per-agent/global/home pause, offline removal/retry, and
+force-quit/relaunch. A simulated phone cannot verify OS background behavior.
+Before a server release, also exercise an existing-server upgrade, all workers
+in a worker deployment, and an isolated backup restoration.

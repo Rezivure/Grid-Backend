@@ -1,0 +1,27 @@
+{$GRID_PUBLIC_HOST} {
+    handle /.well-known/matrix/client {
+        header Access-Control-Allow-Origin *
+        header Content-Type application/json
+        respond `{"m.homeserver":{"base_url":"https://{$GRID_PUBLIC_HOST}"}}`
+    }
+    handle /.well-known/matrix/server {
+        header Content-Type application/json
+        respond `{"m.server":"{$GRID_PUBLIC_HOST}:443"}`
+    }
+    handle /_matrix/* {
+        reverse_proxy synapse:8008
+    }
+    handle /_synapse/client/* {
+        reverse_proxy synapse:8008
+    }
+    handle /_grid/v1/* {
+        request_body {
+            max_size 16KB
+        }
+        reverse_proxy grid-api:8000
+    }
+    # No public admin, internal-policy, database, or replication routes.
+    handle {
+        respond 404
+    }
+}
