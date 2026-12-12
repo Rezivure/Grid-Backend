@@ -74,7 +74,7 @@ def create_app(config):
     @app.on_event('startup')
     async def startup():
         nonlocal pool
-        pool = await asyncpg.create_pool(config['database_url'], min_size=1, max_size=10)
+        pool = await asyncpg.create_pool(config['database_url'], min_size=1, max_size=5)
         admin_file = config.get('admin_token_file')
         service.admin_token = Path(admin_file).read_text().strip() if admin_file else config['admin_token']
         if not service.admin_token:
