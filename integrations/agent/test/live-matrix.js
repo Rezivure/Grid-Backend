@@ -59,7 +59,7 @@ async function until(check, label) {
   throw new Error(`Timed out: ${label}`);
 }
 
-async function startWorker() {
+async function startWorker(interruptKeySync = false) {
   if (useMcp) {
     mcp = new Client({ name: 'grid-live-test', version: '1.0.0' });
     await mcp.connect(new StdioClientTransport({ command: process.execPath,
@@ -67,7 +67,8 @@ async function startWorker() {
       env: { NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS }, stderr: 'ignore' }));
     return;
   }
-  worker = fork(fileURLToPath(new URL('../worker.js', import.meta.url)), [botDir], { stdio: 'ignore' });
+  worker = fork(fileURLToPath(new URL(interruptKeySync ? './fixtures/interrupt-key-sync.js' : '../worker.js', import.meta.url)),
+    [botDir], { stdio: 'ignore' });
 }
 
 async function stopWorker() {
@@ -127,7 +128,8 @@ try {
   const session = await readState(botDir, 'session.json');
   assert.equal(session.user_id, agent.agent_user_id);
   assert.notEqual(session.access_token, fixture.owner.access_token);
-  await startWorker();
+  await startWorker(!useMcp);
+  const interrupted = useMcp ? null : once(worker, 'exit');
   await until(async () => (await phone.getJoinedRoomMembers(roomId)).length === 2, 'bot membership');
   await phone.crypto.onRoomJoin(roomId);
   stage = 'encrypted location';
@@ -137,6 +139,13 @@ try {
   // An old Grid client sends no envelope marker. Its normal contact broadcasts
   // must be rejected by Synapse even though the owner is a joined member.
   await assert.rejects(phone.sendMessage(roomId, content), error => error.statusCode === 403);
+  if (interrupted) {
+    stage = 'restart after receiving a key but before storing it';
+    const [code] = await Promise.race([interrupted,
+      delay(30000).then(() => { throw new Error('Receiver did not reach the interrupted key sync'); })]);
+    assert.equal(code, 0);
+    await startWorker();
+  }
   const send = async (value) => {
     const encrypted = await phone.crypto.encryptRoomEvent(roomId, 'm.room.message', value);
     const result = await phone.doRequest('PUT',
@@ -155,6 +164,7 @@ try {
   assert.equal(location.latitude, 40.123);
   assert.equal(location.longitude, -73.456);
   assert.equal(location.captured_at, captured);
+  if (interrupted) console.log('PASS: interrupted key sync replays the room key after restart');
   stage = 'pause and crypto restart';
   await api('PATCH', `/agents/${id}`, { sharing_enabled: false });
   assert.equal((await readLocation()).status, 'paused');
