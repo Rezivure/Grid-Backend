@@ -1,0 +1,12 @@
+name: grid_agent_dart_phone_test
+publish_to: none
+environment:
+  sdk: '>=3.6.2 <4.0.0'
+dependencies:
+  http: ^1.2.0
+  matrix: 4.0.0
+  sqflite_common_ffi: 2.3.4+4
+  vodozemac: 0.5.0
+
+dependency_overrides:
+  vodozemac: 0.5.0

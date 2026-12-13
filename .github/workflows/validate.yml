@@ -20,10 +20,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.11.3'
       - name: Prepare disposable configuration
         run: |
           python3 scripts/configure.py --server-name grid.test --public-host localhost --agents on
           python3 tests/prepare_stack.py
+      - name: Build the Grid Mobile sender crypto
+        run: bash tests/prepare_dart_phone.sh
       - name: Build and bootstrap
         run: |
           docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml build
@@ -43,6 +48,13 @@ jobs:
             docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml exec -T grid-api python /work/tests/create_fixture.py
             docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml cp grid-api:/tmp/grid-live.json runtime/live.json
             NODE_EXTRA_CA_CERTS="$PWD/runtime/test-tls/cert.pem" GRID_AGENT_TEST_FIXTURE="$PWD/runtime/live.json" GRID_AGENT_TEST_CONFIG="$PWD/runtime/api.json" GRID_AGENT_TEST_PROJECT=grid-backend-test GRID_AGENT_TEST_CONNECTOR="$connector" node integrations/agent/test/live-matrix.js
+          done
+      - name: Real Dart phone to agent flow
+        run: |
+          for connector in openclaw mcp; do
+            docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml exec -T grid-api python /work/tests/create_fixture.py
+            docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml cp grid-api:/tmp/grid-live.json runtime/live.json
+            NODE_EXTRA_CA_CERTS="$PWD/runtime/test-tls/cert.pem" GRID_AGENT_TEST_FIXTURE="$PWD/runtime/live.json" GRID_AGENT_TEST_CONNECTOR="$connector" GRID_DART_EXECUTABLE="$(command -v dart)" GRID_DART_PACKAGES="$PWD/integrations/agent/test/dart_phone/.dart_tool/package_config.json" GRID_DART_CRYPTO_LIBRARY="$PWD/runtime/dart-crypto/target/debug/" node integrations/agent/test/live-matrix.js
           done
       - name: Test proxy boundaries
         run: |

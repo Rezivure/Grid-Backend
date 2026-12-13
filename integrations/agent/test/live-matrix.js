@@ -14,11 +14,12 @@ import { connect } from '../connection.js';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { getLocation, readState } from '../state.js';
+import { DartPhone } from './fixtures/dart-phone.js';
 
 LogService.setLogger({ trace() {}, debug() {}, info() {}, warn() {}, error() {} });
 const fixture = JSON.parse(await readFile(process.env.GRID_AGENT_TEST_FIXTURE, 'utf8'));
 const directory = await mkdtemp(join(tmpdir(), 'grid-agent-live-'));
-const phone = new MatrixClient(fixture.homeserver, fixture.owner.access_token,
+const phone = process.env.GRID_DART_EXECUTABLE ? new DartPhone() : new MatrixClient(fixture.homeserver, fixture.owner.access_token,
   new SimpleFsStorageProvider(join(directory, 'phone-sync.json')),
   new RustSdkCryptoStorageProvider(join(directory, 'phone-crypto'), 0));
 const botDir = join(directory, 'bot');
@@ -138,7 +139,7 @@ try {
     accuracy: 8, captured_at: captured, timestamp: captured, gridv: 2 };
   // An old Grid client sends no envelope marker. Its normal contact broadcasts
   // must be rejected by Synapse even though the owner is a joined member.
-  await assert.rejects(phone.sendMessage(roomId, content), error => error.statusCode === 403);
+  await assert.rejects(phone.sendMessage(roomId, content), error => error.statusCode === 403 || error.errcode === 'M_FORBIDDEN');
   if (interrupted) {
     stage = 'restart after receiving a key but before storing it';
     const [code] = await Promise.race([interrupted,
@@ -168,7 +169,7 @@ try {
   stage = 'pause and crypto restart';
   await api('PATCH', `/agents/${id}`, { sharing_enabled: false });
   assert.equal((await readLocation()).status, 'paused');
-  await assert.rejects(send(content), error => error.statusCode === 403);
+  await assert.rejects(send(content), error => error.statusCode === 403 || error.errcode === 'M_FORBIDDEN');
   await stopWorker();
   await api('PATCH', `/agents/${id}`, { sharing_enabled: true });
   await startWorker();
@@ -185,7 +186,7 @@ try {
     stage = 'operator toggle';
     await toggleAgents(false);
     assert.equal((await readLocation()).status, 'paused');
-    await assert.rejects(send(content), error => error.statusCode === 403);
+    await assert.rejects(send(content), error => error.statusCode === 403 || error.errcode === 'M_FORBIDDEN');
     const blocked = await fetch(fixture.auth_url + '/agent-pairings', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Disabled' }),
     });
@@ -216,7 +217,7 @@ try {
     pairingProcess.kill();
     await ended;
   }
-  phone.stop();
+  await phone.stop();
   await rm(directory, { recursive: true, force: true });
   process.exit(process.exitCode ?? 0);
 }
