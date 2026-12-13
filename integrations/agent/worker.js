@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { MatrixClient, SimpleFsStorageProvider, RustSdkCryptoStorageProvider,
   LogService } from '@vector-im/matrix-bot-sdk';
 import lockfile from 'proper-lockfile';
-import { locationFromEvent, privateDirectory, readState, request, secureUrl, writeState } from './state.js';
+import { decryptionFailureFromEvent, locationFromEvent, privateDirectory, readState, request, secureUrl, writeState } from './state.js';
 
 // The SDK can log event bodies on errors. Keep these out of gateway/agent logs.
 LogService.setLogger({ trace() {}, debug() {}, info() {}, warn() {}, error() {} });
@@ -93,12 +93,19 @@ export async function runWorker(directory) {
       if (status.state !== 'active' || !status.sharing_enabled) return;
       await verifyRoom(client, session);
       await writeState(directory, 'location.json', { id: session.id, location });
+      await writeState(directory, 'decryption-failure.json', null, { expectedId: session.id });
     } catch { /* Fail closed; no raw SDK error or message body is logged. */ }
   };
   client.on('room.decrypted_event', (roomId, event) => {
     // EventEmitter does not await listeners. Serialize disk writes so an older
     // network response cannot overwrite a newer fix from the same sync batch.
     receiving = receiving.then(() => receive(roomId, event));
+  });
+  client.on('room.failed_decryption', (roomId, event) => {
+    receiving = receiving.then(async () => {
+      const failure = decryptionFailureFromEvent(session, roomId, event);
+      if (failure) await writeState(directory, 'decryption-failure.json', failure);
+    }).catch(() => {}); // Keep raw SDK errors and encrypted event bodies private.
   });
   await client.start({ room: { rooms: [session.room_id], timeline: { limit: 10 } } });
   await request(session.auth_url, `/agent-pairings/${session.id}/complete`, { secret: session.secret });

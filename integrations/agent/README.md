@@ -73,6 +73,10 @@ An available result has `status: "last_known"`, latitude, longitude,
 `stale` becomes true after five minutes. The tool always checks current server
 permission before returning cached coordinates. If that check fails, or access
 is paused or removed, it returns a status without coordinates.
+`waiting_for_location` means no accepted update is available yet.
+`decryption_failed` means an encrypted update arrived from the paired phone but
+could not be decrypted. Keep the receiver running and send a new location from
+Grid. The status includes no message body, encryption key, or coordinates.
 
 The phone's sharing mode, global pause, home pause, accuracy threshold, operating
 system, and connectivity determine freshness. The tool does not wake the phone
@@ -87,7 +91,7 @@ becomes tool output.
 
 Agents appear with an **Agent** badge in Contacts; tapping one opens Linked
 agents. That screen offers pause/resume, removal, and the last location this
-phone successfully sent, with capture/send times and a map preview. A successful
+phone successfully sent. Newer app builds show recent sends in an expandable list. A successful
 send is not proof that the agent read the update.
 
 Removal blocks new sends on that phone immediately and revokes all Matrix

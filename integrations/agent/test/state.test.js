@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getLocation, locationFromEvent, readState, secureUrl, writeState } from '../state.js';
+import { decryptionFailureFromEvent, getLocation, locationFromEvent, readState, secureUrl, writeState } from '../state.js';
 import plugin from '../index.js';
 import { verifyRoom } from '../worker.js';
 
@@ -53,6 +53,34 @@ test('private cache persists across restarts; consent failures never return coor
     await writeState(directory, 'session.json', { ...session, id: 'replacement' });
     await writeState(directory, 'session.json', null, { expectedId: session.id });
     assert.equal((await readState(directory, 'session.json')).id, 'replacement');
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('decryption failure is distinct from waiting and respects consent and connection identity', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'grid-decryption-test-'));
+  const encrypted = { type: 'm.room.encrypted', sender: session.owner_user_id,
+    origin_server_ts: now, content: { 'app.mygrid.agent': session.id, ciphertext: 'private payload' } };
+  const failure = decryptionFailureFromEvent(session, session.room_id, encrypted, now);
+  assert.deepEqual(failure, { id: session.id, received_at: new Date(now).toISOString() });
+  for (const changed of [{ sender: '@stranger:test' }, { type: 'm.room.message' },
+    { origin_server_ts: 0 }, { content: { 'app.mygrid.agent': 'old-link' } }]) {
+    assert.equal(decryptionFailureFromEvent(session, session.room_id, { ...encrypted, ...changed }, now), null);
+  }
+  assert.equal(decryptionFailureFromEvent(session, '!other:test', encrypted, now), null);
+  try {
+    const allow = async () => ({ state: 'active', sharing_enabled: true });
+    await writeState(directory, 'session.json', session);
+    await writeState(directory, 'decryption-failure.json', failure);
+    assert.equal((await getLocation(directory, allow, now)).status, 'decryption_failed');
+    assert.equal((await stat(join(directory, 'decryption-failure.json'))).mode & 0o777, 0o600);
+    assert.deepEqual(await getLocation(directory, async () => ({ state: 'active', sharing_enabled: false })), { status: 'paused' });
+    assert.deepEqual(await getLocation(directory, async () => ({ state: 'revoked' })), { status: 'revoked' });
+    await writeState(directory, 'decryption-failure.json', { ...failure, id: 'old-link' });
+    assert.equal((await getLocation(directory, allow, now)).status, 'waiting_for_location');
+    await writeState(directory, 'decryption-failure.json', failure);
+    await writeState(directory, 'location.json', { id: session.id,
+      location: locationFromEvent(session, session.room_id, event, null, now + 1000) });
+    assert.equal((await getLocation(directory, allow, now + 1000)).status, 'last_known');
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
