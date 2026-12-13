@@ -1,3 +1,4 @@
+import { chmod, lstat, mkdir, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -26,7 +27,23 @@ export async function verifyRoom(client, session) {
   }
 }
 
+// Repair stores written by older connectors without following links outside the store.
+export async function privateCryptoStore(directory) {
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const entry = await lstat(directory);
+  if (!entry.isDirectory()) throw new Error('Invalid Grid crypto directory.');
+  await chmod(directory, 0o700);
+  for (const child of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, child.name);
+    if (child.isDirectory()) await privateCryptoStore(path);
+    else if (child.isFile()) await chmod(path, 0o600);
+    else throw new Error('Unexpected entry in Grid crypto storage.');
+  }
+}
+
 export async function runWorker(directory) {
+  // This runs only in the dedicated receiver process, never the agent host.
+  process.umask(0o077);
   await privateDirectory(directory);
   // Atomic directory lock with a heartbeat and crash recovery. In particular,
   // a CLI pairing process and the gateway must not share a live crypto store.
@@ -57,7 +74,7 @@ export async function runWorker(directory) {
     return;
   }
   const cryptoDir = join(directory, session.id);
-  await privateDirectory(cryptoDir);
+  await privateCryptoStore(cryptoDir);
   client = new MatrixClient(session.homeserver, session.access_token,
     new SimpleFsStorageProvider(join(cryptoDir, 'sync.json')),
     new RustSdkCryptoStorageProvider(join(cryptoDir, 'crypto'), 0)); // StoreType.Sqlite (TS const enum)

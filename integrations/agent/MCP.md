@@ -36,6 +36,18 @@ Preserve the directory across restarts: it contains credentials, encryption keys
 and the latest location. Keep its parent directories private. Do not put it in a
 repository or share it across hosts.
 
+## Update an existing connection
+
+Stop the MCP server, update this checkout with `git pull --ff-only`, and run
+`npm ci` in `integrations/agent`. Restart using the same `--state-dir`; you do
+not need to pair again. Version 0.2.1 also repairs permissions on existing crypto
+storage when the receiver starts (directories 0700, files 0600 on Unix).
+
+If Grid shows no confirmed location yet, open Linked agents and use **Send
+location now** (Grid 2.2.1+). The phone must have location permission and sharing
+must be enabled. A sent timestamp confirms Matrix accepted the encrypted update;
+it does not confirm the agent decrypted or read it.
+
 ## Configure your agent
 
 Configure the MCP client to launch this command, using the same state directory:
