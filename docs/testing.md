@@ -38,6 +38,32 @@ for connector in openclaw mcp; do
 done
 ```
 
+To also test the actual Grid Mobile sender libraries, install Dart 3.11.3 and Rust,
+then run the same flow with the Dart fixture. CI runs both senders against both
+supported Synapse versions; a Rust-to-Rust test alone cannot detect Dart crypto
+compatibility problems.
+
+```sh
+bash tests/prepare_dart_phone.sh
+for connector in openclaw mcp; do
+  docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml exec -T grid-api \
+    python /work/tests/create_fixture.py
+  docker compose -p grid-backend-test -f compose.yaml -f tests/compose.yaml cp \
+    grid-api:/tmp/grid-live.json runtime/live.json
+  NODE_EXTRA_CA_CERTS="$PWD/runtime/test-tls/cert.pem" \
+    GRID_AGENT_TEST_FIXTURE="$PWD/runtime/live.json" GRID_AGENT_TEST_CONNECTOR="$connector" \
+    GRID_DART_EXECUTABLE="$(command -v dart)" \
+    GRID_DART_PACKAGES="$PWD/integrations/agent/test/dart_phone/.dart_tool/package_config.json" \
+    GRID_DART_CRYPTO_LIBRARY="$PWD/runtime/dart-crypto/target/debug/" \
+    node integrations/agent/test/live-matrix.js
+done
+```
+
+The Dart fixture pins Matrix 4.0.0 and vodozemac 0.5.0, matching Grid Mobile 2.2.3.
+Keep these pins and the native archive checksum in `tests/prepare_dart_phone.sh`
+aligned when the app upgrades crypto. All location values are synthetic; no phone
+or production account is used. The fixture trusts only its disposable local CA.
+
 The disposable test configuration enables public registration to verify that
 ordinary accounts work and reserved agent usernames are rejected. The normal
 installer keeps public registration off.
