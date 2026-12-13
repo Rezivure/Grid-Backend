@@ -2,7 +2,7 @@
   "id": "grid",
   "name": "Grid",
   "description": "Read your location after approval in the Grid app",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "contracts": {"tools": ["grid_get_location"]},
   "activation": {"onStartup": true},
   "configSchema": {

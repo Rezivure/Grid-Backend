@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { privateCryptoStore, runWorker } from '../worker.js';
+import { privateCryptoStore, removeOldCryptoStores, runWorker } from '../worker.js';
 import { SimpleFsStorageProvider, RustSdkCryptoStorageProvider } from '@vector-im/matrix-bot-sdk';
 
 async function checkModes(path) {
@@ -13,6 +13,24 @@ async function checkModes(path) {
     for (const name of await readdir(path)) await checkModes(join(path, name));
   }
 }
+
+test('retired crypto cleanup preserves the active pairing and unrelated files', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'grid-retired-crypto-'));
+  const oldId = 'a'.repeat(32), activeId = 'b'.repeat(32);
+  try {
+    for (const name of [oldId, activeId, 'unrelated']) {
+      await mkdir(join(directory, name));
+      await writeFile(join(directory, name, 'keep'), 'fixture');
+    }
+    await symlink(join(directory, 'unrelated'), join(directory, 'c'.repeat(32)));
+    await removeOldCryptoStores(directory, activeId);
+    await assert.rejects(stat(join(directory, oldId)), { code: 'ENOENT' });
+    assert.ok((await stat(join(directory, activeId, 'keep'))).isFile());
+    assert.ok((await stat(join(directory, 'unrelated', 'keep'))).isFile());
+    await removeOldCryptoStores(directory, null);
+    await assert.rejects(stat(join(directory, activeId)), { code: 'ENOENT' });
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
 
 test('worker restricts SDK-created files without changing the importing host umask', async () => {
   const previous = process.umask(0o022);

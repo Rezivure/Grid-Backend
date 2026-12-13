@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { decryptionFailureFromEvent, getLocation, locationFromEvent, readState, secureUrl, writeState } from '../state.js';
+import { clearPairingCache, decryptionFailureFromEvent, getLocation, locationFromEvent, readState, secureUrl, writeState } from '../state.js';
 import plugin from '../index.js';
 import { verifyRoom } from '../worker.js';
 
@@ -46,6 +46,7 @@ test('private cache persists across restarts; consent failures never return coor
     assert.equal((await getLocation(directory, allow, now + 600000)).stale, true);
     assert.deepEqual(await getLocation(directory, async () => ({ state: 'active', sharing_enabled: false })), { status: 'paused' });
     assert.deepEqual(await getLocation(directory, async () => ({ state: 'revoked', sharing_enabled: false })), { status: 'revoked' });
+    assert.equal(await readState(directory, 'location.json'), null);
     assert.equal((await getLocation(directory, async () => { throw new Error('offline'); })).status, 'unavailable');
     await writeState(directory, 'location.json', { id: 'old-link', location: {} });
     assert.equal((await getLocation(directory, allow, now)).status, 'waiting_for_location');
@@ -75,12 +76,28 @@ test('decryption failure is distinct from waiting and respects consent and conne
     assert.equal((await stat(join(directory, 'decryption-failure.json'))).mode & 0o777, 0o600);
     assert.deepEqual(await getLocation(directory, async () => ({ state: 'active', sharing_enabled: false })), { status: 'paused' });
     assert.deepEqual(await getLocation(directory, async () => ({ state: 'revoked' })), { status: 'revoked' });
+    assert.equal(await readState(directory, 'decryption-failure.json'), null);
     await writeState(directory, 'decryption-failure.json', { ...failure, id: 'old-link' });
     assert.equal((await getLocation(directory, allow, now)).status, 'waiting_for_location');
     await writeState(directory, 'decryption-failure.json', failure);
     await writeState(directory, 'location.json', { id: session.id,
       location: locationFromEvent(session, session.room_id, event, null, now + 1000) });
     assert.equal((await getLocation(directory, allow, now + 1000)).status, 'last_known');
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('removal clears only the old pairing cache, preserving a replacement', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'grid-cache-clear-'));
+  try {
+    for (const name of ['location.json', 'decryption-failure.json']) {
+      await writeState(directory, name, { id: 'replacement' });
+    }
+    await clearPairingCache(directory, session.id);
+    assert.equal((await readState(directory, 'location.json')).id, 'replacement');
+    assert.equal((await readState(directory, 'decryption-failure.json')).id, 'replacement');
+    await clearPairingCache(directory, 'replacement');
+    assert.equal(await readState(directory, 'location.json'), null);
+    assert.equal(await readState(directory, 'decryption-failure.json'), null);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 

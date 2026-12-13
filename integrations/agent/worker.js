@@ -1,11 +1,11 @@
-import { chmod, lstat, mkdir, readdir } from 'node:fs/promises';
+import { chmod, lstat, mkdir, readdir, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { MatrixClient, SimpleFsStorageProvider, RustSdkCryptoStorageProvider,
   LogService } from '@vector-im/matrix-bot-sdk';
 import lockfile from 'proper-lockfile';
-import { decryptionFailureFromEvent, locationFromEvent, privateDirectory, readState, request, secureUrl, writeState } from './state.js';
+import { clearPairingCache, decryptionFailureFromEvent, locationFromEvent, privateDirectory, readState, request, secureUrl, writeState } from './state.js';
 
 // The SDK can log event bodies on errors. Keep these out of gateway/agent logs.
 LogService.setLogger({ trace() {}, debug() {}, info() {}, warn() {}, error() {} });
@@ -41,6 +41,15 @@ export async function privateCryptoStore(directory) {
   }
 }
 
+// Only call while holding the receiver lock, before opening any native store.
+export async function removeOldCryptoStores(directory, activeId) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (entry.isDirectory() && /^[a-f0-9]{32}$/.test(entry.name) && entry.name !== activeId) {
+      await rm(join(directory, entry.name), { recursive: true, force: true });
+    }
+  }
+}
+
 export async function runWorker(directory) {
   // This runs only in the dedicated receiver process, never the agent host.
   process.umask(0o077);
@@ -61,6 +70,8 @@ export async function runWorker(directory) {
   process.once('SIGINT', stop);
   process.once('disconnect', stop);
   try {
+  session = await readState(directory, 'session.json');
+  await removeOldCryptoStores(directory, session?.id);
   while (!session) {
     session = await readState(directory, 'session.json');
     if (!session) await delay(2000);
@@ -69,10 +80,12 @@ export async function runWorker(directory) {
   secureUrl(session.homeserver);
   const permission = await request(session.auth_url, `/agents/${session.id}/status`, { secret: session.secret });
   if (['revoked', 'revoking'].includes(permission.state)) {
-    await writeState(directory, 'location.json', null, { expectedId: session.id });
+    await clearPairingCache(directory, session.id);
     await writeState(directory, 'session.json', null, { expectedId: session.id });
+    await removeOldCryptoStores(directory, null);
     return;
   }
+  await removeOldCryptoStores(directory, session.id);
   const cryptoDir = join(directory, session.id);
   await privateCryptoStore(cryptoDir);
   client = new MatrixClient(session.homeserver, session.access_token,
@@ -87,6 +100,7 @@ export async function runWorker(directory) {
   let receiving = Promise.resolve();
   const receive = async (roomId, event) => {
     try {
+      if (stopping) return;
       const previous = await readState(directory, 'location.json');
       const location = locationFromEvent(session, roomId, event,
         previous?.id === session.id ? previous.location : null);
@@ -105,6 +119,7 @@ export async function runWorker(directory) {
   });
   client.on('room.failed_decryption', (roomId, event) => {
     receiving = receiving.then(async () => {
+      if (stopping) return;
       const failure = decryptionFailureFromEvent(session, roomId, event);
       if (failure) await writeState(directory, 'decryption-failure.json', failure);
     }).catch(() => {}); // Keep raw SDK errors and encrypted event bodies private.
@@ -119,9 +134,11 @@ export async function runWorker(directory) {
     try { status = await request(session.auth_url, `/agents/${session.id}/status`, { secret: session.secret }); }
     catch { continue; } // Permission reads fail closed while the connection recovers.
     if (['revoked', 'revoking'].includes(status.state)) {
-      await writeState(directory, 'location.json', null, { expectedId: session.id });
-      await writeState(directory, 'session.json', null, { expectedId: session.id });
+      stopping = true;
       client.stop();
+      await receiving;
+      await clearPairingCache(directory, session.id);
+      await writeState(directory, 'session.json', null, { expectedId: session.id });
       return;
     }
     const current = await readState(directory, 'session.json');
