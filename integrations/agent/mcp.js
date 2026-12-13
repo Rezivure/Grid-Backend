@@ -5,7 +5,7 @@ import { startReceiver } from './connection.js';
 import { getLocation } from './state.js';
 
 function createServer(directory) {
-  const server = new McpServer({ name: 'grid', version: '0.2.2' });
+  const server = new McpServer({ name: 'grid', version: '0.2.3' });
   server.registerTool('grid_get_location', {
     description: 'Read the Grid owner’s last shared location after approval in Grid. Always report captured_at and age_seconds. stale means older than five minutes; never describe a stale fix as current. Does not request a new GPS fix.',
     inputSchema: z.object({}).strict(),

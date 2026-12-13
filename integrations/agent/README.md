@@ -30,6 +30,11 @@ If an earlier checkout was linked from `integrations/openclaw`, reinstall from
 this directory and restart the gateway. The `grid` plugin ID, configuration, and
 existing private state directory are unchanged; keep that state to retain pairing.
 
+Connector 0.2.3 saves its Matrix sync position after encryption keys are stored.
+This prevents a stop during pairing or restart from skipping a received key.
+It does not restore keys already skipped by an older receiver. Keep the existing
+private state directory when updating.
+
 If OpenClaw uses a plugin allowlist, include `grid`. If your agent uses a tool
 allowlist, include `grid_get_location`. The command displays a QR code in the
 computer's terminal. On the phone:

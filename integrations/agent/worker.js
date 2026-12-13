@@ -78,6 +78,8 @@ export async function runWorker(directory) {
   client = new MatrixClient(session.homeserver, session.access_token,
     new SimpleFsStorageProvider(join(cryptoDir, 'sync.json')),
     new RustSdkCryptoStorageProvider(join(cryptoDir, 'crypto'), 0)); // StoreType.Sqlite (TS const enum)
+  // A pairing handoff must not acknowledge room keys before crypto stores them.
+  client.persistTokenAfterSync = true;
   const who = await client.getWhoAmI();
   if (who.user_id !== session.user_id || who.device_id !== session.device_id) throw new Error('Unexpected Grid device.');
   await client.joinRoom(session.room_id);

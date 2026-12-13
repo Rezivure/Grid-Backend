@@ -43,6 +43,11 @@ Stop the MCP server, update this checkout with `git pull --ff-only`, and run
 not need to pair again. Version 0.2.1 also repairs permissions on existing crypto
 storage when the receiver starts (directories 0700, files 0600 on Unix).
 
+Connector 0.2.3 saves its Matrix sync position after encryption keys are stored.
+This prevents a stop during pairing or restart from skipping a received key.
+It does not restore keys already skipped by an older receiver. Keep the existing
+private state directory when updating.
+
 If Grid shows no confirmed location yet, open Linked agents and use **Send
 location now** (Grid 2.2.1+). The phone must have location permission and sharing
 must be enabled. A sent timestamp confirms Matrix accepted the encrypted update;
