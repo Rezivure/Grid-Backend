@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import QRCode from 'qrcode';
-import { privateDirectory, readState, request, secureUrl, writeState } from './state.js';
+import { clearPairingCache, privateDirectory, readState, request, secureUrl, writeState } from './state.js';
 
 const workerPath = fileURLToPath(new URL('./worker.js', import.meta.url));
 function launch(directory) {
@@ -39,8 +39,8 @@ export async function connect(directory, authUrl, name, output = console.log) {
     if (status.state !== 'revoked') {
       throw new Error('Remove the existing connection in Grid → Settings → Linked agents before reconnecting.');
     }
-    await writeState(directory, 'session.json', null);
-    await writeState(directory, 'location.json', null);
+    await clearPairingCache(directory, existing.id);
+    await writeState(directory, 'session.json', null, { expectedId: existing.id });
   }
   const pairing = await request(authUrl, '/agent-pairings', { name });
   output(await QRCode.toString(pairing.qr, { type: 'terminal', small: true }));

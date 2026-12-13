@@ -12,7 +12,7 @@ room and exposes one tool, `grid_get_location`. Receiving an update does not run
 an LLM or post a chat message.
 
 Install Grid Backend on your homeserver and enable its agents feature. Use a
-compatible Grid app build that discovers `/_grid/v1/capabilities`. This supports
+Grid 2.2.4+ app build that discovers `/_grid/v1/capabilities`. This supports
 one Grid owner per OpenClaw installation and requires Node 24+.
 
 ## Install and connect
@@ -80,8 +80,9 @@ permission before returning cached coordinates. If that check fails, or access
 is paused or removed, it returns a status without coordinates.
 `waiting_for_location` means no accepted update is available yet.
 `decryption_failed` means an encrypted update arrived from the paired phone but
-could not be decrypted. Keep the receiver running and send a new location from
-Grid. The status includes no message body, encryption key, or coordinates.
+could not be decrypted. Update Grid to 2.2.4+ and the connector, keep the receiver
+running, then use **Send location now**. If it persists, report both versions and
+this status to Grid support. The status includes no message body, encryption key, or coordinates.
 
 The phone's sharing mode, global pause, home pause, accuracy threshold, operating
 system, and connectivity determine freshness. The tool does not wake the phone
@@ -104,6 +105,11 @@ sessions for the bot account. An offline removal stays pending and retries;
 until the server receives it, the agent may still read updates already delivered.
 Removing or pausing cannot erase copies an agent or AI provider already retained.
 To reconnect, remove the old connection in Grid and run the connect command again.
+Connector 0.2.4 clears both cached coordinates and decryption-error state when a
+tool call observes removal, or on the receiver's next permission check. Retired
+crypto folders are deleted at the receiver's next start, after native handles
+have closed. See [troubleshooting and storage cleanup](MCP.md#troubleshooting)
+for status meanings, npm native-library checks and uninstall instructions.
 
 ## Developer validation
 
@@ -117,6 +123,7 @@ normal Matrix accounts, and the actual OpenClaw receiver. It exercises pairing,
 encrypted delivery, old-client rejection, pause, crypto restart, and revocation.
 See the repository's `docs/testing.md` for the isolated test setup.
 
-Physical iOS/Android camera and background-location behavior must also be tested
-before shipping a compatible app release. Group agents, cross-server agent rooms,
+An iPhone/Claude Code field test confirmed a background update and access controls
+after key delivery; see [validation and limits](MCP.md#validation-and-limits).
+Long-duration background behavior and Android field testing remain outstanding. Group agents, cross-server agent rooms,
 and multiple Grid owners in one OpenClaw installation are not supported.

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fork, spawn, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ import { MatrixClient, SimpleFsStorageProvider, RustSdkCryptoStorageProvider, Lo
 import { connect } from '../connection.js';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { getLocation, readState } from '../state.js';
+import { getLocation, readState, writeState } from '../state.js';
 import { DartPhone } from './fixtures/dart-phone.js';
 
 LogService.setLogger({ trace() {}, debug() {}, info() {}, warn() {}, error() {} });
@@ -129,7 +129,9 @@ try {
   const session = await readState(botDir, 'session.json');
   assert.equal(session.user_id, agent.agent_user_id);
   assert.notEqual(session.access_token, fixture.owner.access_token);
-  await startWorker(!useMcp);
+  // MCP deliberately stays offline after connect returns: the first room key
+  // and location must survive the gap before the client launches serve.
+  if (!useMcp) await startWorker(true);
   const interrupted = useMcp ? null : once(worker, 'exit');
   await until(async () => (await phone.getJoinedRoomMembers(roomId)).length === 2, 'bot membership');
   await phone.crypto.onRoomJoin(roomId);
@@ -158,6 +160,11 @@ try {
   const raw = await phone.doRequest('GET', `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/event/${encodeURIComponent(eventId)}`);
   assert.equal(raw.type, 'm.room.encrypted');
   assert.equal(raw.content.geo_uri, undefined);
+  if (useMcp) {
+    assert.equal(await readState(botDir, 'location.json'), null);
+    await delay(2000);
+    await startWorker();
+  }
   let location = await until(async () => {
     const value = await readLocation();
     return value.status === 'last_known' && value;
@@ -166,6 +173,7 @@ try {
   assert.equal(location.longitude, -73.456);
   assert.equal(location.captured_at, captured);
   if (interrupted) console.log('PASS: interrupted key sync replays the room key after restart');
+  if (useMcp) console.log('PASS: first room key and location decrypt after an offline pairing handoff');
   stage = 'pause and crypto restart';
   await api('PATCH', `/agents/${id}`, { sharing_enabled: false });
   assert.equal((await readLocation()).status, 'paused');
@@ -199,8 +207,15 @@ try {
     await toggleAgents(false); // Owners must still be able to remove links while disabled.
   }
   stage = 'revocation';
+  await writeState(botDir, 'decryption-failure.json', { id, received_at: captured });
   await api('DELETE', `/agents/${id}`);
   assert.equal((await readLocation()).status, 'revoked');
+  assert.equal(await readState(botDir, 'location.json'), null);
+  assert.equal(await readState(botDir, 'decryption-failure.json'), null);
+  await stopWorker();
+  await startWorker();
+  await until(async () => !await readState(botDir, 'session.json'), 'revoked session cleanup');
+  await until(async () => !(await stat(join(botDir, id)).then(() => true, () => false)), 'revoked crypto cleanup');
   const rejected = await fetch(session.homeserver + '/_matrix/client/v3/account/whoami', {
     headers: { Authorization: `Bearer ${session.access_token}` } });
   assert.equal(rejected.status, 401, 'revoked Matrix token must fail');

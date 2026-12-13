@@ -27,6 +27,12 @@ export async function writeState(directory, name, value, { expectedId } = {}) {
   } finally { await release(); }
 }
 
+export async function clearPairingCache(directory, id) {
+  for (const name of ['location.json', 'decryption-failure.json']) {
+    await writeState(directory, name, null, { expectedId: id });
+  }
+}
+
 export function secureUrl(value) {
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
@@ -93,6 +99,7 @@ export async function getLocation(directory, call = request, now = Date.now()) {
   let status;
   try { status = await call(session.auth_url, `/agents/${session.id}/status`, { secret: session.secret }); }
   catch { return { status: 'unavailable', message: 'Could not verify Grid sharing permission.' }; }
+  if (['revoking', 'revoked'].includes(status.state)) await clearPairingCache(directory, session.id);
   if (status.state !== 'active' || !status.sharing_enabled) {
     return { status: status.state === 'active' ? 'paused' : status.state };
   }
@@ -101,7 +108,7 @@ export async function getLocation(directory, call = request, now = Date.now()) {
   if (failure?.id === session.id && (!cached || cached.id !== session.id ||
       Date.parse(failure.received_at) > Date.parse(cached.location.received_at))) {
     return { status: 'decryption_failed',
-      message: 'Grid received an encrypted update but could not decrypt it. Keep the receiver running and send a new location from Grid.' };
+      message: 'Grid received an encrypted update but could not decrypt it. Update Grid to 2.2.4 or later and this connector to the latest version, keep the receiver running, then use Send location now in Linked agents. If it persists, report decryption_failed and both versions to Grid support.' };
   }
   if (!cached || cached.id !== session.id) return { status: 'waiting_for_location' };
   const age = Math.max(0, Math.floor((now - Date.parse(cached.location.captured_at)) / 1000));
