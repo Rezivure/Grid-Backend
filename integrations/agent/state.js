@@ -80,6 +80,13 @@ export function locationFromEvent(session, roomId, event, previous, now = Date.n
     received_at: new Date(now).toISOString() };
 }
 
+export function decryptionFailureFromEvent(session, roomId, event, now = Date.now()) {
+  if (roomId !== session.room_id || event.sender !== session.owner_user_id ||
+      event.type !== 'm.room.encrypted' || event.content?.['app.mygrid.agent'] !== session.id ||
+      !Number.isFinite(event.origin_server_ts) || event.origin_server_ts < Date.parse(session.approved_at)) return null;
+  return { id: session.id, received_at: new Date(now).toISOString() };
+}
+
 export async function getLocation(directory, call = request, now = Date.now()) {
   const session = await readState(directory, 'session.json');
   if (!session) return { status: 'not_linked', message: 'Run the Grid connector pairing command and approve in Grid.' };
@@ -90,6 +97,12 @@ export async function getLocation(directory, call = request, now = Date.now()) {
     return { status: status.state === 'active' ? 'paused' : status.state };
   }
   const cached = await readState(directory, 'location.json');
+  const failure = await readState(directory, 'decryption-failure.json');
+  if (failure?.id === session.id && (!cached || cached.id !== session.id ||
+      Date.parse(failure.received_at) > Date.parse(cached.location.received_at))) {
+    return { status: 'decryption_failed',
+      message: 'Grid received an encrypted update but could not decrypt it. Keep the receiver running and send a new location from Grid.' };
+  }
   if (!cached || cached.id !== session.id) return { status: 'waiting_for_location' };
   const age = Math.max(0, Math.floor((now - Date.parse(cached.location.captured_at)) / 1000));
   return { status: 'last_known', ...cached.location, age_seconds: age, stale: age > 300 };

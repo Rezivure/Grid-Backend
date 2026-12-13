@@ -46,7 +46,9 @@ storage when the receiver starts (directories 0700, files 0600 on Unix).
 If Grid shows no confirmed location yet, open Linked agents and use **Send
 location now** (Grid 2.2.1+). The phone must have location permission and sharing
 must be enabled. A sent timestamp confirms Matrix accepted the encrypted update;
-it does not confirm the agent decrypted or read it.
+it does not confirm the agent decrypted or read it. Connector 0.2.2 reports
+`decryption_failed` when an encrypted update arrives but cannot be decrypted,
+instead of reporting `waiting_for_location`.
 
 ## Configure your agent
 

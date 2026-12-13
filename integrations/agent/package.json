@@ -1,6 +1,6 @@
 {
   "name": "@mygrid/agent",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Encrypted Grid location sharing for MCP agents and OpenClaw",
   "type": "module",
   "license": "AGPL-3.0-only",
