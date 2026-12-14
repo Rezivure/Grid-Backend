@@ -1,5 +1,8 @@
 import { fork } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import QRCode from 'qrcode';
@@ -31,7 +34,7 @@ export function startReceiver(directory) {
   return async () => { clearInterval(timer); await stopWorker(worker); };
 }
 
-export async function connect(directory, authUrl, name, output = console.log) {
+export async function connect(directory, authUrl, name, output = console.log, imageDirectory = directory) {
   await privateDirectory(directory);
   const existing = await readState(directory, 'session.json');
   if (existing) {
@@ -43,10 +46,13 @@ export async function connect(directory, authUrl, name, output = console.log) {
     await writeState(directory, 'session.json', null, { expectedId: existing.id });
   }
   const pairing = await request(authUrl, '/agent-pairings', { name });
-  output(await QRCode.toString(pairing.qr, { type: 'terminal', small: true }));
-  output(`In Grid, open Settings → Linked agents → Connect agent.\nScan this code and check that both screens show ${pairing.confirmation_code}.\nPairing: ${pairing.qr}`);
+  const qrImage = join(imageDirectory, `pairing-${randomUUID()}.png`);
   let worker;
   try {
+    await privateDirectory(imageDirectory);
+    await writeFile(qrImage, await QRCode.toBuffer(pairing.qr, { width: 512, margin: 4 }), { mode: 0o600, flag: 'wx' });
+    output(await QRCode.toString(pairing.qr, { type: 'terminal', small: true }));
+    output(`In Grid, open Settings → Linked agents → Connect agent.\nScan this code and check that both screens show ${pairing.confirmation_code}.\nQR image: ${qrImage}\nExpires: ${pairing.expires_at}\nPairing: ${pairing.qr}`);
     while (Date.now() < Date.parse(pairing.expires_at)) {
       const claimed = await request(authUrl, `/agent-pairings/${pairing.id}/claim`, { secret: pairing.secret });
       if (claimed.status === 'approved') {
@@ -56,7 +62,7 @@ export async function connect(directory, authUrl, name, output = console.log) {
         while (Date.now() < Date.parse(pairing.expires_at)) {
           const status = await request(authUrl, `/agents/${pairing.id}/status`, { secret: pairing.secret });
           if (status.state === 'active') {
-            output('Grid connected. Keep your Grid receiver running to receive location updates.');
+            output('Grid linked. Location delivery is not verified yet. Keep the receiver running and call grid_get_location; only last_known confirms a readable location.');
             return;
           }
           if (['revoked', 'revoking'].includes(status.state)) throw new Error('Pairing was removed in Grid.');
@@ -66,6 +72,11 @@ export async function connect(directory, authUrl, name, output = console.log) {
       }
       await delay(3000);
     }
-    throw new Error('Pairing expired. Remove the incomplete connection in Grid and connect again.');
-  } finally { await stopWorker(worker); }
+    throw new Error(worker
+      ? 'Pairing expired after approval. Remove the incomplete connection in Grid and connect again.'
+      : 'Pairing expired before approval. Run connect again to show a fresh QR code.');
+  } finally {
+    try { await stopWorker(worker); }
+    finally { await rm(qrImage, { force: true }); }
+  }
 }

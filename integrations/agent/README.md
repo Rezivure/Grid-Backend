@@ -6,28 +6,45 @@ For a local MCP client, start with the [MCP setup guide](MCP.md).
 
 ## OpenClaw setup
 
+Give your agent one instruction:
+
+> Read https://raw.githubusercontent.com/Rezivure/Grid-Backend/main/integrations/agent/AGENTS.md and connect my Grid account to OpenClaw.
+
+The [agent setup guide](AGENTS.md) downloads only the plugin, uses Grid's hosted
+server by default, shows the QR directly in your chat, and verifies a decrypted
+location before declaring setup complete. Approve access on your phone; you do
+not need to clone or run the backend. The gateway stays running to receive updates.
+
 Connect a personal OpenClaw installation to a Grid account. Approval happens on
 the phone. The plugin receives encrypted location updates in a dedicated Matrix
 room and exposes one tool, `grid_get_location`. Receiving an update does not run
 an LLM or post a chat message.
 
-Install Grid Backend on your homeserver and enable its agents feature. Use a
-Grid 2.2.4+ app build that discovers `/_grid/v1/capabilities`. This supports
+Grid's hosted server already supports agents. Self-hosters must install Grid
+Backend and enable its agents feature. Use a Grid 2.2.4+ app build. This supports
 one Grid owner per OpenClaw installation and requires Node 24+.
 
-## Install and connect
+## Install from a source checkout
+
+For a plugin-only install, use the [setup guide](AGENTS.md). Developers who
+already have this repository can instead run:
 
 ```sh
 cd integrations/agent
 npm ci
 openclaw plugins install --link .
 openclaw plugins enable grid
-openclaw gateway restart
-openclaw grid connect --homeserver https://matrix.example.org --name "My assistant"
+openclaw grid connect --name "My assistant"
 ```
 
+The default server is `https://matrix.mygrid.app`; use `--homeserver` for a custom
+server. Current OpenClaw applies installation without a gateway restart. Use
+`openclaw plugins reload grid` after source changes; restart only if your version
+requires it. Connector 0.2.5 declares its CLI metadata and defers runtime access,
+so `grid connect` works without editing the plugin.
+
 If an earlier checkout was linked from `integrations/openclaw`, reinstall from
-this directory and restart the gateway. The `grid` plugin ID, configuration, and
+this directory and reload the plugin. The `grid` plugin ID, configuration, and
 existing private state directory are unchanged; keep that state to retain pairing.
 
 Connector 0.2.3 saves its Matrix sync position after encryption keys are stored.
@@ -36,8 +53,9 @@ It does not restore keys already skipped by an older receiver. Keep the existing
 private state directory when updating.
 
 If OpenClaw uses a plugin allowlist, include `grid`. If your agent uses a tool
-allowlist, include `grid_get_location`. The command displays a QR code in the
-computer's terminal. On the phone:
+allowlist, include `grid_get_location`. The command displays a terminal QR and
+writes a private PNG for the agent to attach in chat immediately. The PNG is
+deleted when pairing finishes or fails. On the phone:
 
 1. Open **Settings → Linked agents → Connect an agent**.
 2. Scan the computer's QR code.

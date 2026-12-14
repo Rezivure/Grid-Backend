@@ -1,9 +1,10 @@
 {
   "name": "@mygrid/agent",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Encrypted Grid location sharing for MCP agents and OpenClaw",
   "type": "module",
   "license": "AGPL-3.0-only",
+  "allowScripts": {"@matrix-org/matrix-sdk-crypto-nodejs@0.7.0": true},
   "engines": {
     "node": ">=24"
   },
@@ -11,7 +12,8 @@
     "*.js",
     "openclaw.plugin.json",
     "README.md",
-    "MCP.md"
+    "MCP.md",
+    "AGENTS.md"
   ],
   "scripts": {
     "test": "node --test test/*.test.js"

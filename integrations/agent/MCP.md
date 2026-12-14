@@ -193,6 +193,10 @@ does not mean the library is missing. Verify it from `integrations/agent`:
 node -e "require('@matrix-org/matrix-sdk-crypto-nodejs'); console.log('Native crypto loaded')"
 ```
 
+Connector 0.2.5 includes a project-level approval for that exact native-library
+version, so a normal `npm ci` runs it without a separate approval. Explicit
+operator restrictions such as `--ignore-scripts` still apply.
+
 If npm blocked that script and the library is missing, approve only that package
 with `npm install-scripts approve @matrix-org/matrix-sdk-crypto-nodejs` on npm
 versions supporting [install-scripts](https://docs.npmjs.com/cli/commands/npm-install-scripts/).

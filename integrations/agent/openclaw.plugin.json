@@ -2,7 +2,8 @@
   "id": "grid",
   "name": "Grid",
   "description": "Read your location after approval in the Grid app",
-  "version": "0.2.4",
+  "version": "0.2.5",
+  "cliCommands": [{"name": "grid", "description": "Connect your Grid location", "hasSubcommands": true}],
   "contracts": {"tools": ["grid_get_location"]},
   "activation": {"onStartup": true},
   "configSchema": {
