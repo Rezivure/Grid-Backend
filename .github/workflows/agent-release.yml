@@ -1,0 +1,49 @@
+name: Publish agent connector
+on:
+  push:
+    tags: ['agent-v*']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify release version
+        run: |
+          VERSION=$(node -p "require('./integrations/agent/package.json').version")
+          test "$GITHUB_REF_NAME" = "agent-v$VERSION"
+          echo "AGENT_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Test the connector
+        run: |
+          npm --prefix integrations/agent ci
+          npm --prefix integrations/agent test
+      - name: Package public connector files
+        run: python3 scripts/package-agent.py dist
+      - name: Verify packaged OpenClaw installation
+        run: |
+          mkdir -p "$RUNNER_TEMP/grid-plugin"
+          tar -xzf "dist/grid-agent-$AGENT_VERSION.tgz" -C "$RUNNER_TEMP/grid-plugin" --strip-components=1
+          npm --prefix "$RUNNER_TEMP/grid-plugin" ci --omit=dev
+          npm --prefix "$RUNNER_TEMP/openclaw" install --ignore-scripts --no-audit --no-fund openclaw@2026.12.10
+          node integrations/agent/test/openclaw-install.js "$RUNNER_TEMP/grid-plugin" "$RUNNER_TEMP/openclaw/node_modules/openclaw/openclaw.mjs"
+      - name: Publish plugin-only download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/agent-release-notes.md" <<'EOF'
+          Install only the Grid connector on the computer running your agent. No backend clone or deployment is needed for Grid's hosted service.
+
+          Give OpenClaw this guide: https://raw.githubusercontent.com/Rezivure/Grid-Backend/main/integrations/agent/AGENTS.md
+
+          This release fixes CLI metadata registration, defaults OpenClaw pairing to Grid's hosted server, provides a QR image for chat, and includes the pinned native-crypto install approval. Existing pairings and private state are preserved when upgrading.
+
+          Verify the download with SHA256SUMS. Self-hosted Grid servers remain supported through --homeserver.
+          EOF
+          gh release create "$GITHUB_REF_NAME" "dist/grid-agent-$AGENT_VERSION.tgz" dist/SHA256SUMS \
+            --title "Grid agent $AGENT_VERSION" --notes-file "$RUNNER_TEMP/agent-release-notes.md" --latest=false

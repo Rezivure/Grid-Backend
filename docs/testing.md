@@ -5,6 +5,11 @@ synthetic credentials under ignored `runtime/`, use the Compose project
 `grid-backend-test`, and expose test services only on loopback ports 55910/55911.
 Requirements: Docker Compose 2.24.4+, Python 3, OpenSSL, Node 24+, and npm.
 
+CI also packages the connector by itself, installs its locked production
+dependencies, and exercises installation, CLI discovery, hosted-server defaults,
+and QR output in an isolated OpenClaw 2026.12.10 profile. This check uses a fake
+pairing endpoint and does not access a real Grid account or running gateway.
+
 CI runs the same suite on Synapse 1.165.0 and 1.167.0. To select a base locally,
 set `SYNAPSE_BASE_IMAGE=ghcr.io/element-hq/synapse:v1.165.0` in the environment
 before building. Use separate disposable databases for each version; do not

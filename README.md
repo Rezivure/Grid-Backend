@@ -1,5 +1,10 @@
 # Grid Backend
 
+**Connecting an agent to an existing Grid account?** Give OpenClaw the
+[agent setup guide](integrations/agent/AGENTS.md), or use the
+[MCP guide](integrations/agent/MCP.md). Grid's hosted users need only the connector,
+not the server deployment below.
+
 Run your own Matrix homeserver with optional Grid features. This distribution
 uses **upstream Synapse**, with a small Grid module and a standalone pairing API.
 It does not fork Synapse and does not require an account with a hosted Grid service.

@@ -1,0 +1,12 @@
+// The real CLI exercises discovery and QR creation without contacting production.
+globalThis.fetch = async (url, options = {}) => {
+  if (url === 'https://matrix.mygrid.app/_grid/v1/capabilities') {
+    return new Response(JSON.stringify({ version: 1, modules: { agents: { version: 1, enabled: true } } }));
+  }
+  if (url === 'https://matrix.mygrid.app/_grid/v1/agent-pairings' && options.method === 'POST') {
+    return new Response(JSON.stringify({ id: 'setup-fixture', qr: 'grid://agent/setup-fixture',
+      confirmation_code: '123456', secret: 'test-secret-do-not-display',
+      expires_at: new Date(Date.now() - 1000).toISOString() }));
+  }
+  throw new Error('Unexpected network call in isolated OpenClaw setup test');
+};

@@ -6,6 +6,24 @@ on:
 permissions:
   contents: read
 jobs:
+  openclaw-install:
+    name: Install packaged connector in OpenClaw
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare plugin-only package and current OpenClaw
+        run: |
+          python3 scripts/package-agent.py "$RUNNER_TEMP/grid-dist"
+          mkdir -p "$RUNNER_TEMP/grid-plugin"
+          tar -xzf "$RUNNER_TEMP/grid-dist/"*.tgz -C "$RUNNER_TEMP/grid-plugin" --strip-components=1
+          npm --prefix "$RUNNER_TEMP/grid-plugin" ci --omit=dev
+          npm --prefix "$RUNNER_TEMP/openclaw" install --ignore-scripts --no-audit --no-fund openclaw@2026.12.10
+      - name: Exercise real OpenClaw installation and pairing CLI
+        run: node integrations/agent/test/openclaw-install.js "$RUNNER_TEMP/grid-plugin" "$RUNNER_TEMP/openclaw/node_modules/openclaw/openclaw.mjs"
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 20

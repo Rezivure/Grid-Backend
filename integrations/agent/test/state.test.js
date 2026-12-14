@@ -128,6 +128,38 @@ test('plugin registers one read-only tool, a background receiver and pairing CLI
   assert.equal(tools[0].parameters.additionalProperties, false);
 });
 
+test('CLI metadata registration never reads runtime or starts a receiver', () => {
+  const cli = [];
+  plugin.register({ registrationMode: 'cli-metadata', pluginConfig: {},
+    get runtime() { throw new Error('Runtime is unavailable during CLI discovery'); },
+    registerCli: (fn, options) => cli.push({ fn, options }),
+    registerTool() { assert.fail('Metadata must not register tools'); },
+    registerService() { assert.fail('Metadata must not register a receiver'); } });
+  const options = [];
+  const command = { command() { return this; }, description() { return this; },
+    option(...args) { options.push(args); return this; }, action() { return this; } };
+  cli[0].fn({ program: command });
+  assert.equal(options.find(o => o[0] === '--homeserver <url>')[2], 'https://matrix.mygrid.app');
+});
+
+test('custom homeservers remain explicit and registration is lazy in every mode', () => {
+  for (const mode of ['full', 'discovery', 'tool-discovery', 'setup-only', 'memory-backend']) {
+    const services = [], tools = [];
+    plugin.register({ registrationMode: mode, pluginConfig: { homeserver: 'https://matrix.example.org' },
+      get runtime() { throw new Error('Runtime must only be read when used'); },
+      registerCli(fn) {
+        const command = { command() { return this; }, description() { return this; },
+          option(flag, _, value) {
+            if (flag === '--homeserver <url>') assert.equal(value, 'https://matrix.example.org');
+            return this;
+          }, action() { return this; } };
+        fn({ program: command });
+      }, registerTool: t => tools.push(t), registerService: s => services.push(s) });
+    assert.equal(services.length, mode === 'full' ? 1 : 0);
+    assert.equal(tools.length, ['setup-only', 'memory-backend'].includes(mode) ? 0 : 1);
+  }
+});
+
 test('URLs cannot downgrade credential transport or contain credentials', () => {
   assert.equal(secureUrl('https://auth.test/'), 'https://auth.test');
   for (const url of ['http://auth.test', 'https://user:secret@auth.test', 'https://auth.test?secret=value']) {
