@@ -10,14 +10,15 @@ export default {
     if (['setup-only', 'memory-backend'].includes(api.registrationMode)) return;
     const config = api.pluginConfig ?? {};
     // CLI discovery cannot access runtime capabilities; resolve only on use.
-    const directory = () => resolve(config.stateDir ?? join(
-      api.runtime?.state?.resolveStateDir?.() ?? process.env.OPENCLAW_STATE_DIR ?? join(homedir(), '.openclaw'), 'grid'));
+    const hostState = () => api.runtime?.state?.resolveStateDir?.() ?? process.env.OPENCLAW_STATE_DIR ?? join(homedir(), '.openclaw');
+    const directory = () => resolve(config.stateDir ?? join(hostState(), 'grid'));
     api.registerCli(({ program }) => {
       program.command('grid').description('Connect your Grid location')
         .command('connect').option('--name <name>', 'Name shown in Grid', 'OpenClaw')
         .option('--homeserver <url>', 'Your HTTPS Matrix client homeserver address', config.homeserver ?? 'https://matrix.mygrid.app')
         .action(async ({ name, homeserver }) => {
-          await connect(directory(), await discoverAgentApi(homeserver), name);
+          await connect(directory(), await discoverAgentApi(homeserver), name,
+            console.log, join(hostState(), 'media', 'grid'));
         });
     }, { commands: ['grid'] });
     if (api.registrationMode === 'cli-metadata') return;

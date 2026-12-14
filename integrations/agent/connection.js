@@ -34,7 +34,7 @@ export function startReceiver(directory) {
   return async () => { clearInterval(timer); await stopWorker(worker); };
 }
 
-export async function connect(directory, authUrl, name, output = console.log) {
+export async function connect(directory, authUrl, name, output = console.log, imageDirectory = directory) {
   await privateDirectory(directory);
   const existing = await readState(directory, 'session.json');
   if (existing) {
@@ -46,9 +46,10 @@ export async function connect(directory, authUrl, name, output = console.log) {
     await writeState(directory, 'session.json', null, { expectedId: existing.id });
   }
   const pairing = await request(authUrl, '/agent-pairings', { name });
-  const qrImage = join(directory, `pairing-${randomUUID()}.png`);
+  const qrImage = join(imageDirectory, `pairing-${randomUUID()}.png`);
   let worker;
   try {
+    await privateDirectory(imageDirectory);
     await writeFile(qrImage, await QRCode.toBuffer(pairing.qr, { width: 512, margin: 4 }), { mode: 0o600, flag: 'wx' });
     output(await QRCode.toString(pairing.qr, { type: 'terminal', small: true }));
     output(`In Grid, open Settings → Linked agents → Connect agent.\nScan this code and check that both screens show ${pairing.confirmation_code}.\nQR image: ${qrImage}\nExpires: ${pairing.expires_at}\nPairing: ${pairing.qr}`);

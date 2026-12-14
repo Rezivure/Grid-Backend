@@ -17,6 +17,7 @@ hosted backend at `https://matrix.mygrid.app`.
 - If `grid_get_location` already returns `last_known`, `paused`,
   `waiting_for_location`, or `decryption_failed`, the account is already linked.
   Verify or troubleshoot that connection instead of creating another one.
+  After any plugin update, skip the QR section and verify the existing link.
 
 ## Install the plugin-only download
 
@@ -82,7 +83,8 @@ The command defaults to Grid's hosted server and the name `OpenClaw`. Optional:
 Run it as a background/continuing command with early output, since it waits for
 approval. **Do not wait for the command to finish before showing the QR.** Its
 output contains a terminal QR, `QR image: <private PNG path>`, a six-digit
-comparison code, and an expiry time. Immediately attach that PNG in this chat
+comparison code, and an expiry time. The PNG is in the active OpenClaw profile's
+`media/grid` folder, which is allowed for chat attachments. Immediately attach it in this chat
 using the channel's image/media capability. If images are unavailable, show the
 complete terminal QR in a fixed-width block. Do not merely tell the user it is
 in a terminal session they cannot see, and never invent or redraw the code.

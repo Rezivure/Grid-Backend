@@ -40,7 +40,8 @@ try {
   assert.match(output, /Pairing expired/);
   const image = output.match(/QR image: (.+\.png)/)?.[1];
   assert.ok(image, 'The actual CLI must expose the QR image to the agent');
-  assert.ok(image.startsWith(join(profile, 'grid') + '/'), 'Use the active OpenClaw profile');
+  assert.ok(image.startsWith(join(profile, 'media', 'grid') + '/'),
+    'Use the active profile’s allowed media folder so chat can attach the QR');
   await assert.rejects(stat(image), { code: 'ENOENT' });
   console.log('PASS: packaged plugin installs in current OpenClaw; metadata, hosted pairing, QR, and cleanup work');
 } finally {
