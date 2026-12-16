@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { MatrixClient, SimpleFsStorageProvider, RustSdkCryptoStorageProvider,
   LogService } from '@vector-im/matrix-bot-sdk';
 import lockfile from 'proper-lockfile';
-import { clearPairingCache, decryptionFailureFromEvent, locationFromEvent, privateDirectory, readState, request, secureUrl, writeState } from './state.js';
+import { clearPairingCache, decryptionFailureFromEvent, locationFromEvent, privateDirectory, readSession, readState, request, secureUrl, writeState } from './state.js';
 
 // The SDK can log event bodies on errors. Keep these out of gateway/agent logs.
 LogService.setLogger({ trace() {}, debug() {}, info() {}, warn() {}, error() {} });
@@ -70,10 +70,10 @@ export async function runWorker(directory) {
   process.once('SIGINT', stop);
   process.once('disconnect', stop);
   try {
-  session = await readState(directory, 'session.json');
+  session = await readSession(directory);
   await removeOldCryptoStores(directory, session?.id);
   while (!session) {
-    session = await readState(directory, 'session.json');
+    session = await readSession(directory);
     if (!session) await delay(2000);
   }
   secureUrl(session.auth_url);
@@ -141,7 +141,7 @@ export async function runWorker(directory) {
       await writeState(directory, 'session.json', null, { expectedId: session.id });
       return;
     }
-    const current = await readState(directory, 'session.json');
+    const current = await readSession(directory);
     if (current?.id !== session.id) { client.stop(); return; }
   }
   } finally { client?.stop(); await release(); }

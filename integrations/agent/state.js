@@ -27,6 +27,45 @@ export async function writeState(directory, name, value, { expectedId } = {}) {
   } finally { await release(); }
 }
 
+// Server responses choose storage paths and text an agent can read, so accept
+// only the exact shapes Grid Backend issues.
+const PAIRING_ID = /^[a-f0-9]{32}$/;
+const USER_ID = /^@[^\s:]+:\S+$/;
+const isText = value => typeof value === 'string' && value.length > 0;
+const matches = (pattern, value) => typeof value === 'string' && pattern.test(value);
+
+export function parsePairing(response) {
+  const expires = Date.parse(response?.expires_at);
+  if (!matches(PAIRING_ID, response?.id) || !isText(response.secret) ||
+      !matches(/^[0-9]{6}$/, response.confirmation_code) || !Number.isFinite(expires)) {
+    throw new Error('Grid returned invalid pairing details. Please retry.');
+  }
+  return { id: response.id, secret: response.secret, confirmation_code: response.confirmation_code,
+    expires_at: new Date(expires).toISOString(), qr: `grid-agent://pair/${response.id}` };
+}
+
+// Returns null while the owner has not approved yet.
+export function parseClaim(response, pairing) {
+  if (response?.status === 'pending') return null;
+  if (response?.status !== 'approved' || response.id !== pairing.id ||
+      !matches(/^!\S+$/, response.room_id) || !matches(USER_ID, response.owner_user_id) ||
+      !matches(USER_ID, response.user_id) || !isText(response.access_token) || !isText(response.device_id)) {
+    throw new Error('Grid returned an invalid approval. Remove the connection in Grid and connect again.');
+  }
+  return { id: pairing.id, room_id: response.room_id, owner_user_id: response.owner_user_id,
+    homeserver: secureUrl(response.homeserver), user_id: response.user_id,
+    access_token: response.access_token, device_id: response.device_id };
+}
+
+export async function readSession(directory) {
+  const session = await readState(directory, 'session.json');
+  if (session === null) return null;
+  if (!matches(PAIRING_ID, session.id) || !isText(session.secret)) {
+    throw new Error('Could not read Grid private state. Check its permissions and integrity.');
+  }
+  return session;
+}
+
 export async function clearPairingCache(directory, id) {
   for (const name of ['location.json', 'decryption-failure.json']) {
     await writeState(directory, name, null, { expectedId: id });
@@ -97,7 +136,7 @@ export function decryptionFailureFromEvent(session, roomId, event, now = Date.no
 const SHARING_STATES = new Set(['pending', 'provisioning', 'approved', 'active', 'revoking', 'revoked']);
 
 export async function getLocation(directory, call = request, now = Date.now()) {
-  const session = await readState(directory, 'session.json');
+  const session = await readSession(directory);
   if (!session) return { status: 'not_linked', message: 'Run the Grid connector pairing command and approve in Grid.' };
   let status;
   try { status = await call(session.auth_url, `/agents/${session.id}/status`, { secret: session.secret }); }

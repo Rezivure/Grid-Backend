@@ -7,8 +7,8 @@ import { clearPairingCache, decryptionFailureFromEvent, getLocation, locationFro
 import plugin from '../index.js';
 import { verifyRoom } from '../worker.js';
 
-const session = { id: 'link1', room_id: '!private:test', owner_user_id: '@alice:test',
-  user_id: '@grid_agent_link1:test', approved_at: '2026-12-10T12:00:00Z', secret: 'private', auth_url: 'https://auth.test' };
+const session = { id: '0123456789abcdef0123456789abcdef', room_id: '!private:test', owner_user_id: '@alice:test',
+  user_id: '@grid_agent_0123456789abcdef0123456789abcdef:test', approved_at: '2026-12-10T12:00:00Z', secret: 'private', auth_url: 'https://auth.test' };
 const now = Date.parse('2026-12-10T12:02:00Z');
 const event = { type: 'm.room.message', sender: session.owner_user_id, content: {
   msgtype: 'm.location', geo_uri: 'geo:40.5,-73.4', accuracy: 12,

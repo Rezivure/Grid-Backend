@@ -41,7 +41,7 @@ jobs:
 
           Give OpenClaw this guide: https://raw.githubusercontent.com/Rezivure/Grid-Backend/main/integrations/agent/AGENTS.md
 
-          This release validates sharing status responses and updates the plugin's description and setup instructions. Existing pairings and private state are preserved when upgrading.
+          This release validates pairing responses and saved sessions. Existing pairings and private state are preserved when upgrading.
 
           Verify the download with SHA256SUMS. Self-hosted Grid servers remain supported through --homeserver.
           EOF

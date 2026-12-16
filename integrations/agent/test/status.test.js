@@ -8,7 +8,7 @@ import { getLocation, writeState } from '../state.js';
 test('only known sharing states reach the tool result', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'grid-status-test-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  await writeState(directory, 'session.json', { id: 'one', auth_url: 'https://example.org', secret: 'test' });
+  await writeState(directory, 'session.json', { id: '0123456789abcdef0123456789abcdef', auth_url: 'https://example.org', secret: 'test' });
   const unavailable = { status: 'unavailable', message: 'Could not verify Grid sharing permission.' };
   for (const response of [null, [], 'active', {}, { state: 'active' }, { state: 'active', sharing_enabled: 'true' },
     { state: 'unexpected text', sharing_enabled: true }, { state: { text: 'active' }, sharing_enabled: true },

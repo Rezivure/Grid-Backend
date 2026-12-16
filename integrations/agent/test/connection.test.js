@@ -10,7 +10,7 @@ for (const failure of ['expired', 'claim failed']) {
   test(`pairing shows a private QR image immediately and cleans it after ${failure}`, async () => {
     const directory = await mkdtemp(join(tmpdir(), 'grid-qr-test-'));
     const originalFetch = globalThis.fetch;
-    const pairing = { id: 'test-pairing', qr: 'grid://agent/test-pairing',
+    const pairing = { id: '0123456789abcdef0123456789abcdef', qr: 'unused server text',
       confirmation_code: '123456', secret: 'must-never-be-output',
       expires_at: new Date(Date.now() + (failure === 'expired' ? -1000 : 60000)).toISOString() };
     globalThis.fetch = async url => url.endsWith('/agent-pairings')
@@ -27,6 +27,8 @@ for (const failure of ['expired', 'claim failed']) {
         assert.equal(statSync(directory).mode & 0o777, 0o700);
         assert.ok(text.includes(pairing.confirmation_code));
         assert.ok(text.includes(pairing.expires_at));
+        assert.ok(text.includes(`grid-agent://pair/${pairing.id}`));
+        assert.ok(!text.includes(pairing.qr));
       }), failure === 'expired' ? /Pairing expired before approval\. Run connect again/ : /503/);
       assert.ok(imageShown);
       assert.deepEqual(await readdir(directory), []);
