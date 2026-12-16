@@ -1,19 +1,47 @@
-# Grid agent connector
+# Grid: Private Location Sharing
 
-Share encrypted Grid locations with **MCP-compatible agents or OpenClaw**.
-Both integrations use the same pairing, encrypted receiver, and permission checks.
-For a local MCP client, start with the [MCP setup guide](MCP.md).
+Let your agent know where you are, without giving up your privacy. Grid is a free
+app for iPhone and Android that shares your location with end-to-end encryption.
+This plugin lets you share it with your own agent too.
 
-## OpenClaw setup
+[Website](https://mygrid.app/agents) · [App Store](https://apps.apple.com/app/id6736839927) · [Google Play](https://play.google.com/store/apps/details?id=app.mygrid.grid) · [Discord](https://discord.gg/cJrQXMn6Hk)
 
-Give your agent one instruction:
+![Grid on iPhone and Android](https://raw.githubusercontent.com/Rezivure/Grid-Mobile/main/.github/readme/grid-screens-dark.png)
+
+## What you can ask
+
+- "Where was I last, and how old is that location?"
+- "How far am I from the nearest train station?"
+- "What's the weather where I am?"
+
+Your agent sees the last location your phone shared, how accurate it is and how
+old it is. You approve the agent on your phone, and can pause or remove it anytime.
+Your location is decrypted on the computer running your agent. If the agent uses a
+cloud model, that AI provider can see a location when the agent looks it up.
+
+## Get started
+
+1. Install Grid on your phone and create an account.
+2. Install the plugin and connect it:
+
+   ```sh
+   openclaw plugins install @mygridapp/grid
+   openclaw grid connect
+   ```
+
+3. In Grid, open **Settings → Linked agents → Connect an agent**, scan the QR code,
+   check that the six-digit codes match, and approve.
+
+Keep the OpenClaw gateway running to receive updates. You need Grid 2.2.4 or later
+and Node 24.16 or later.
+
+Prefer to let your agent do it? Send it this:
 
 > Read https://raw.githubusercontent.com/Rezivure/Grid-Backend/main/integrations/agent/AGENTS.md and connect my Grid account to OpenClaw.
 
-The [agent setup guide](AGENTS.md) downloads only the plugin, uses Grid's hosted
-server by default, shows the QR directly in your chat, and verifies a decrypted
-location before declaring setup complete. Approve access on your phone; you do
-not need to clone or run the backend. The gateway stays running to receive updates.
+Using Claude Code or another MCP client? Follow the [MCP setup guide](https://github.com/Rezivure/Grid-Backend/blob/main/integrations/agent/MCP.md).
+
+## How it works
 
 Connect a personal OpenClaw installation to a Grid account. Approval happens on
 the phone. The plugin receives encrypted location updates in a dedicated Matrix

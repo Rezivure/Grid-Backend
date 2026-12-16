@@ -1,12 +1,12 @@
 {
   "id": "grid",
   "name": "Grid: Private Location Sharing",
-  "description": "Share your end-to-end encrypted location with your agent. Approve, pause or remove access in the Grid app.",
-  "version": "0.2.6",
+  "description": "Let your agent know where you are, with end-to-end encrypted location sharing from the Grid app.",
+  "version": "0.2.7",
   "recommendedPrompts": [
     "Where was I last, and how old is that location?",
-    "How far is my last shared location from the nearest train station?",
-    "What's the weather at my last shared location?"
+    "How far am I from the nearest train station?",
+    "What's the weather where I am?"
   ],
   "cliCommands": [
     {
