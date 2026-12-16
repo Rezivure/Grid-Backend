@@ -93,12 +93,19 @@ export function decryptionFailureFromEvent(session, roomId, event, now = Date.no
   return { id: session.id, received_at: new Date(now).toISOString() };
 }
 
+// Only these server states may appear in a tool result.
+const SHARING_STATES = new Set(['pending', 'provisioning', 'approved', 'active', 'revoking', 'revoked']);
+
 export async function getLocation(directory, call = request, now = Date.now()) {
   const session = await readState(directory, 'session.json');
   if (!session) return { status: 'not_linked', message: 'Run the Grid connector pairing command and approve in Grid.' };
   let status;
   try { status = await call(session.auth_url, `/agents/${session.id}/status`, { secret: session.secret }); }
-  catch { return { status: 'unavailable', message: 'Could not verify Grid sharing permission.' }; }
+  catch { status = null; }
+  if (!SHARING_STATES.has(status?.state) ||
+      (status.state === 'active' && typeof status.sharing_enabled !== 'boolean')) {
+    return { status: 'unavailable', message: 'Could not verify Grid sharing permission.' };
+  }
   if (['revoking', 'revoked'].includes(status.state)) await clearPairingCache(directory, session.id);
   if (status.state !== 'active' || !status.sharing_enabled) {
     return { status: status.state === 'active' ? 'paused' : status.state };
