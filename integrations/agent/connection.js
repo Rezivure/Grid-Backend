@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import QRCode from 'qrcode';
 import { cryptoLibraryReady, ensureCryptoLibrary } from './crypto-library.js';
-import { clearPairingCache, privateDirectory, readState, request, secureUrl, writeState } from './state.js';
+import { clearPairingCache, parseClaim, parsePairing, privateDirectory, readSession, request, secureUrl, writeState } from './state.js';
 
 const workerPath = fileURLToPath(new URL('./worker.js', import.meta.url));
 function launch(directory) {
@@ -33,7 +33,7 @@ export function startReceiver(directory) {
   // already paired agent, and wait between failed attempts.
   const install = async () => {
     try {
-      if (await readState(directory, 'session.json')) await ensureCryptoLibrary(directory, { signal: stopping.signal });
+      if (await readSession(directory)) await ensureCryptoLibrary(directory, { signal: stopping.signal });
     } catch { retryAt = Date.now() + 60000; }
   };
   const ensure = () => {
@@ -56,7 +56,7 @@ export function startReceiver(directory) {
 
 export async function connect(directory, authUrl, name, output = console.log, imageDirectory = directory) {
   await privateDirectory(directory);
-  const existing = await readState(directory, 'session.json');
+  const existing = await readSession(directory);
   if (existing) {
     const status = await request(existing.auth_url, `/agents/${existing.id}/status`, { secret: existing.secret });
     if (status.state !== 'revoked') {
@@ -66,7 +66,7 @@ export async function connect(directory, authUrl, name, output = console.log, im
     await writeState(directory, 'session.json', null, { expectedId: existing.id });
   }
   await ensureCryptoLibrary(directory, { output });
-  const pairing = await request(authUrl, '/agent-pairings', { name });
+  const pairing = parsePairing(await request(authUrl, '/agent-pairings', { name }));
   const qrImage = join(imageDirectory, `pairing-${randomUUID()}.png`);
   let worker;
   try {
@@ -75,8 +75,8 @@ export async function connect(directory, authUrl, name, output = console.log, im
     output(await QRCode.toString(pairing.qr, { type: 'terminal', small: true }));
     output(`In Grid, open Settings → Linked agents → Connect agent.\nScan this code and check that both screens show ${pairing.confirmation_code}.\nQR image: ${qrImage}\nExpires: ${pairing.expires_at}\nPairing: ${pairing.qr}`);
     while (Date.now() < Date.parse(pairing.expires_at)) {
-      const claimed = await request(authUrl, `/agent-pairings/${pairing.id}/claim`, { secret: pairing.secret });
-      if (claimed.status === 'approved') {
+      const claimed = parseClaim(await request(authUrl, `/agent-pairings/${pairing.id}/claim`, { secret: pairing.secret }), pairing);
+      if (claimed) {
         await writeState(directory, 'session.json', { ...claimed, secret: pairing.secret,
           auth_url: secureUrl(authUrl), approved_at: new Date().toISOString() });
         worker = launch(directory);

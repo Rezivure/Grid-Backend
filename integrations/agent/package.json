@@ -1,6 +1,6 @@
 {
   "name": "@mygridapp/grid",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Let your agent know where you are, with end-to-end encrypted location sharing from the Grid app.",
   "type": "module",
   "license": "AGPL-3.0-only",

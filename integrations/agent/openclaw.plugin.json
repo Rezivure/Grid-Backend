@@ -2,7 +2,7 @@
   "id": "grid",
   "name": "Grid: Private Location Sharing",
   "description": "Let your agent know where you are, with end-to-end encrypted location sharing from the Grid app.",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "recommendedPrompts": [
     "Where was I last, and how old is that location?",
     "How far am I from the nearest train station?",
