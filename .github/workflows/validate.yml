@@ -23,7 +23,7 @@ jobs:
           npm --prefix "$RUNNER_TEMP/grid-plugin" ci --omit=dev
           npm --prefix "$RUNNER_TEMP/openclaw" install --ignore-scripts --no-audit --no-fund openclaw@2026.12.10
       - name: Exercise real OpenClaw installation and pairing CLI
-        run: node integrations/agent/test/openclaw-install.js "$RUNNER_TEMP/grid-plugin" "$RUNNER_TEMP/openclaw/node_modules/openclaw/openclaw.mjs"
+        run: node integrations/agent/test/openclaw-install.js "$RUNNER_TEMP/grid-plugin" "$RUNNER_TEMP/openclaw/node_modules/openclaw/openclaw.mjs" "$RUNNER_TEMP/grid-dist/"*.tgz
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 20

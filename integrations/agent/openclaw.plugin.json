@@ -1,17 +1,40 @@
 {
   "id": "grid",
-  "name": "Grid",
-  "description": "Read your location after approval in the Grid app",
-  "version": "0.2.5",
-  "cliCommands": [{"name": "grid", "description": "Connect your Grid location", "hasSubcommands": true}],
-  "contracts": {"tools": ["grid_get_location"]},
-  "activation": {"onStartup": true},
+  "name": "Grid: Private Location Sharing",
+  "description": "Share your end-to-end encrypted location with your agent. Approve, pause or remove access in the Grid app.",
+  "version": "0.2.6",
+  "recommendedPrompts": [
+    "Where was I last, and how old is that location?",
+    "How far is my last shared location from the nearest train station?",
+    "What's the weather at my last shared location?"
+  ],
+  "cliCommands": [
+    {
+      "name": "grid",
+      "description": "Connect your Grid location",
+      "hasSubcommands": true
+    }
+  ],
+  "contracts": {
+    "tools": [
+      "grid_get_location"
+    ]
+  },
+  "activation": {
+    "onStartup": true
+  },
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
-      "stateDir": {"type": "string", "description": "Private directory for this agent's Grid session and encryption keys"},
-      "homeserver": {"type": "string", "description": "HTTPS Matrix client homeserver URL, for example https://matrix.example.org"}
+      "stateDir": {
+        "type": "string",
+        "description": "Private directory for this agent's Grid session and encryption keys"
+      },
+      "homeserver": {
+        "type": "string",
+        "description": "HTTPS Matrix client homeserver URL, for example https://matrix.example.org"
+      }
     }
   }
 }

@@ -31,7 +31,7 @@ jobs:
           tar -xzf "dist/grid-agent-$AGENT_VERSION.tgz" -C "$RUNNER_TEMP/grid-plugin" --strip-components=1
           npm --prefix "$RUNNER_TEMP/grid-plugin" ci --omit=dev
           npm --prefix "$RUNNER_TEMP/openclaw" install --ignore-scripts --no-audit --no-fund openclaw@2026.12.10
-          node integrations/agent/test/openclaw-install.js "$RUNNER_TEMP/grid-plugin" "$RUNNER_TEMP/openclaw/node_modules/openclaw/openclaw.mjs"
+          node integrations/agent/test/openclaw-install.js "$RUNNER_TEMP/grid-plugin" "$RUNNER_TEMP/openclaw/node_modules/openclaw/openclaw.mjs" "dist/grid-agent-$AGENT_VERSION.tgz"
       - name: Publish plugin-only download
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,7 +41,7 @@ jobs:
 
           Give OpenClaw this guide: https://raw.githubusercontent.com/Rezivure/Grid-Backend/main/integrations/agent/AGENTS.md
 
-          This release fixes CLI metadata registration, defaults OpenClaw pairing to Grid's hosted server, provides a QR image for chat, and includes the pinned native-crypto install approval. Existing pairings and private state are preserved when upgrading.
+          This release prepares the connector for plugin directories that disable npm scripts. If the Matrix encryption library is missing, `grid connect` downloads it and checks it against a pinned checksum. Existing pairings and private state are preserved when upgrading.
 
           Verify the download with SHA256SUMS. Self-hosted Grid servers remain supported through --homeserver.
           EOF
