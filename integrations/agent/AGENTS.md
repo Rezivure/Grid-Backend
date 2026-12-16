@@ -21,23 +21,23 @@ hosted backend at `https://matrix.mygrid.app`.
 
 ## Install the plugin-only download
 
-Release: **0.2.7**. This archive contains the connector and its dependency lockfile,
+Release: **0.2.8**. This archive contains the connector and its dependency lockfile,
 not a backend deployment. No Git clone, Docker, database, or server setup is needed.
 Use a persistent directory; OpenClaw will load the plugin from it.
 
 ```sh
-GRID_PLUGIN_DIR="${OPENCLAW_STATE_DIR:-$HOME/.openclaw}/tools/grid-agent/0.2.7"
+GRID_PLUGIN_DIR="${OPENCLAW_STATE_DIR:-$HOME/.openclaw}/tools/grid-agent/0.2.8"
 mkdir -p "$GRID_PLUGIN_DIR"
 chmod 700 "$GRID_PLUGIN_DIR"
 cd "$GRID_PLUGIN_DIR"
 curl --fail --location --proto '=https' --tlsv1.2 \
-  https://github.com/Rezivure/Grid-Backend/releases/download/agent-v0.2.7/grid-agent-0.2.7.tgz \
-  --output grid-agent-0.2.7.tgz
+  https://github.com/Rezivure/Grid-Backend/releases/download/agent-v0.2.8/grid-agent-0.2.8.tgz \
+  --output grid-agent-0.2.8.tgz
 curl --fail --location --proto '=https' --tlsv1.2 \
-  https://github.com/Rezivure/Grid-Backend/releases/download/agent-v0.2.7/SHA256SUMS \
+  https://github.com/Rezivure/Grid-Backend/releases/download/agent-v0.2.8/SHA256SUMS \
   --output SHA256SUMS
 shasum -a 256 -c SHA256SUMS
-tar -xzf grid-agent-0.2.7.tgz --strip-components=1
+tar -xzf grid-agent-0.2.8.tgz --strip-components=1
 npm ci --omit=dev
 node -e 'require("@matrix-org/matrix-sdk-crypto-nodejs"); console.log("Grid encryption ready")'
 openclaw plugins install --link "$GRID_PLUGIN_DIR"
