@@ -41,7 +41,7 @@ jobs:
 
           Give OpenClaw this guide: https://raw.githubusercontent.com/Rezivure/Grid-Backend/main/integrations/agent/AGENTS.md
 
-          This release prepares the connector for plugin directories that disable npm scripts. If the Matrix encryption library is missing, `grid connect` downloads it and checks it against a pinned checksum. Existing pairings and private state are preserved when upgrading.
+          This release validates sharing status responses and updates the plugin's description and setup instructions. Existing pairings and private state are preserved when upgrading.
 
           Verify the download with SHA256SUMS. Self-hosted Grid servers remain supported through --homeserver.
           EOF
