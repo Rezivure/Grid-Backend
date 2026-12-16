@@ -43,6 +43,12 @@ server. Current OpenClaw applies installation without a gateway restart. Use
 requires it. Connector 0.2.5 declares its CLI metadata and defers runtime access,
 so `grid connect` works without editing the plugin.
 
+OpenClaw installs packaged plugins with npm scripts disabled. Connector 0.2.6
+therefore downloads the Matrix encryption library when you run `grid connect`,
+if it is missing. It comes from the matrix-org GitHub release and is installed
+only if it matches a checksum pinned in the connector. The verified file is kept in
+Grid's private state directory, so later starts reuse it without downloading again.
+
 If an earlier checkout was linked from `integrations/openclaw`, reinstall from
 this directory and reload the plugin. The `grid` plugin ID, configuration, and
 existing private state directory are unchanged; keep that state to retain pairing.

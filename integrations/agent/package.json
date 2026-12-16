@@ -1,16 +1,19 @@
 {
-  "name": "@mygrid/agent",
-  "version": "0.2.5",
+  "name": "@mygridapp/grid",
+  "version": "0.2.6",
   "description": "Encrypted Grid location sharing for MCP agents and OpenClaw",
   "type": "module",
   "license": "AGPL-3.0-only",
-  "allowScripts": {"@matrix-org/matrix-sdk-crypto-nodejs@0.7.0": true},
+  "allowScripts": {
+    "@matrix-org/matrix-sdk-crypto-nodejs@0.7.0": true
+  },
   "engines": {
     "node": ">=24"
   },
   "files": [
     "*.js",
     "openclaw.plugin.json",
+    "assets/icon.png",
     "README.md",
     "MCP.md",
     "AGENTS.md"
@@ -19,21 +22,35 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@matrix-org/matrix-sdk-crypto-nodejs": "0.7.0",
+    "@modelcontextprotocol/server": "2.5.0",
     "@vector-im/matrix-bot-sdk": "0.12.0",
     "proper-lockfile": "4.1.2",
     "qrcode": "1.5.4",
-    "@modelcontextprotocol/server": "2.5.0",
     "zod": "4.6.7"
   },
   "openclaw": {
     "extensions": [
       "./index.js"
-    ]
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.10",
+      "minGatewayVersion": "2026.12.10"
+    },
+    "build": {
+      "openclawVersion": "2026.12.10"
+    }
   },
   "bin": {
     "grid-agent": "cli.js"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.5.0"
+  },
+  "homepage": "https://mygrid.app/agents",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rezivure/Grid-Backend.git",
+    "directory": "integrations/agent"
   }
 }

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import QRCode from 'qrcode';
+import { cryptoLibraryReady, ensureCryptoLibrary } from './crypto-library.js';
 import { clearPairingCache, privateDirectory, readState, request, secureUrl, writeState } from './state.js';
 
 const workerPath = fileURLToPath(new URL('./worker.js', import.meta.url));
@@ -25,13 +26,32 @@ async function stopWorker(worker) {
 
 export function startReceiver(directory) {
   let worker;
+  let installing;
+  let retryAt = 0;
+  const stopping = new AbortController();
+  // Each OpenClaw start runs a fresh plugin copy. Restore the library only for an
+  // already paired agent, and wait between failed attempts.
+  const install = async () => {
+    try {
+      if (await readState(directory, 'session.json')) await ensureCryptoLibrary(directory, { signal: stopping.signal });
+    } catch { retryAt = Date.now() + 60000; }
+  };
   const ensure = () => {
+    if (stopping.signal.aborted || installing) return;
     if (worker && worker.exitCode === null && worker.signalCode === null) return;
-    worker = launch(directory);
+    let ready;
+    try { ready = cryptoLibraryReady(); } catch { return; }
+    if (ready) { worker = launch(directory); return; }
+    if (Date.now() >= retryAt) installing = install().finally(() => { installing = undefined; });
   };
   ensure();
   const timer = setInterval(ensure, 5000);
-  return async () => { clearInterval(timer); await stopWorker(worker); };
+  return async () => {
+    clearInterval(timer);
+    stopping.abort();
+    await installing;
+    await stopWorker(worker);
+  };
 }
 
 export async function connect(directory, authUrl, name, output = console.log, imageDirectory = directory) {
@@ -45,6 +65,7 @@ export async function connect(directory, authUrl, name, output = console.log, im
     await clearPairingCache(directory, existing.id);
     await writeState(directory, 'session.json', null, { expectedId: existing.id });
   }
+  await ensureCryptoLibrary(directory, { output });
   const pairing = await request(authUrl, '/agent-pairings', { name });
   const qrImage = join(imageDirectory, `pairing-${randomUUID()}.png`);
   let worker;
